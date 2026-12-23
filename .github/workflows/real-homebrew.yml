@@ -1,0 +1,58 @@
+# Upgrades real packages with the real Homebrew on a throwaway runner.
+# Started by hand only: it needs the network and changes the machine.
+name: Real Homebrew
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  HOMEBREW_NO_ASK: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+  FORMULAE: hyperfine hugo
+  CASKS: font-fira-code android-platform-tools
+
+jobs:
+  update-all:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the test
+        run: cargo test -p hud-infrastructure --test real_brew --locked --no-run
+      - name: Install packages and make them look outdated
+        run: |
+          set -euo pipefail
+          brew update --quiet
+          # shellcheck disable=SC2086
+          brew install --formula $FORMULAE
+          # shellcheck disable=SC2086
+          brew install --cask $CASKS
+          for name in $FORMULAE; do
+            version=$(brew list --versions "$name" | awk '{print $NF}')
+            brew unlink "$name"
+            mv "$(brew --cellar)/$name/$version" "$(brew --cellar)/$name/0.0.1"
+            ln -sfn "../Cellar/$name/0.0.1" "$(brew --prefix)/opt/$name"
+            brew link --overwrite "$name"
+          done
+          for name in $CASKS; do
+            room="$(brew --caskroom)/$name"
+            version=$(brew list --cask --versions "$name" | awk '{print $NF}')
+            mv "$room/$version" "$room/0.0.1"
+            mv "$room/.metadata/$version" "$room/.metadata/0.0.1"
+            # The recorded cask names its own version, and its files by it.
+            find "$room/.metadata/0.0.1" -type f -print0 |
+              VERSION="$version" xargs -0 perl -pi -e 's/\Q$ENV{VERSION}\E/0.0.1/g'
+          done
+          # Everything has to be downloaded again.
+          rm -rf "$(brew --cache)"
+          brew --version
+          brew outdated --json=v2
+      - name: Update all
+        run: cargo test -p hud-infrastructure --test real_brew --locked -- --ignored --nocapture

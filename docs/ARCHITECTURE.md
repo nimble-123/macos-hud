@@ -736,7 +736,8 @@ Die Summen der KI-Nutzung je Zeitraum (Sessions, Token, Kosten, Telemetrie) sind
 
 - Review-Screenshots: `scripts/tui-screenshots.sh` rendert jeden Tab über das Example `hud-tui/examples/screenshot.rs` mit dem echten `view` in SVG und PNG.
 - Runner `cargo nextest`; Testnamen beschreiben das Verhalten (`sync_decision_skips_when_tracked_changes`).
-- Kein Test führt echtes `brew upgrade`, `npm install -g` oder `npx` aus.
+- Kein Test der Gates führt echtes `brew upgrade`, `npm install -g` oder `npx` aus.
+- Der Workflow `real-homebrew.yml` wird nur von Hand gestartet. Er installiert auf einem macOS-Runner je zwei Formeln und Casks, lässt sie veraltet aussehen und führt den sonst ignorierten Test `real_brew` aus: „Alle“ mit echtem Homebrew, alle Downloads vor der ersten Installation. Außerhalb dieses Workflows bricht der Test ab, bevor er `brew` aufruft.
 
 ---
 

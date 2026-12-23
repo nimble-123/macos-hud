@@ -78,7 +78,7 @@ hud-runtime (Composition Root)
 - Keine Funktion darf lokale Änderungen in Repositories überschreiben.
 - Fremdwerkzeuge nur über den `ProcessRunner`, Argumente als Liste, nie über `sh -c`.
 - Keine Prompt-Inhalte, Tokens oder Zugangsdaten loggen oder speichern. `~/.codex/auth.json` nie öffnen.
-- Tests führen nie echtes `brew upgrade`, `npm install -g` oder `npx` aus.
+- Tests führen nie echtes `brew upgrade`, `npm install -g` oder `npx` aus. Einzige Ausnahme: `brew upgrade` im Test `real_brew`, der nur über den von Hand gestarteten Workflow `real-homebrew.yml` auf einem Wegwerf-Runner läuft.
 
 ## Rust-Konventionen
 
