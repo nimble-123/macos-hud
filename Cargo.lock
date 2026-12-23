@@ -940,6 +940,7 @@ dependencies = [
  "hyper-util",
  "jiff",
  "nix 0.31.3",
+ "proptest",
  "rusqlite",
  "rusqlite_migration",
  "ruzstd",

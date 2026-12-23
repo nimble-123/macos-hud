@@ -446,7 +446,17 @@ fn footer_hints(model: &Model) -> Vec<(&'static str, &'static str)> {
     hints
 }
 
-/// Spinner, number of running installations and the first one's command.
+/// The installation the footer names: what changes the system right now,
+/// else what is being prepared, else the first one waiting.
+fn job_in_focus(model: &Model) -> Option<&hud_application::usecases::updates::JobUpdate> {
+    use hud_application::usecases::updates::JobState;
+    let first = |wanted: fn(&JobState) -> bool| model.jobs.values().find(|job| wanted(&job.state));
+    first(|state| *state == JobState::Installing)
+        .or_else(|| first(|state| matches!(state, JobState::Running | JobState::Downloading(_))))
+        .or_else(|| model.jobs.values().next())
+}
+
+/// Spinner, number of running installations and the command of one of them.
 fn jobs_progress(model: &Model) -> Vec<Span<'static>> {
     let theme = &model.theme;
     let accent = theme.status(crate::icons::Status::Advisory);
@@ -464,7 +474,7 @@ fn jobs_progress(model: &Model) -> Vec<Span<'static>> {
         ),
         Style::new().fg(accent),
     )];
-    if let Some(job) = model.jobs.values().next() {
+    if let Some(job) = job_in_focus(model) {
         spans.push(Span::styled(
             format!("   {}", updates::command_preview(&job.target)),
             Style::new().fg(theme.muted),
@@ -1755,6 +1765,53 @@ mod tests {
             );
         }
         model
+    }
+
+    /// Homebrew installs together: wget is being installed, firefox still
+    /// downloads, two npm packages show the other states.
+    fn joint_update(language: Language) -> Model {
+        use hud_application::AppEvent;
+        use hud_application::ports::updates::DownloadProgress;
+        use hud_application::usecases::updates::{JobId, JobState, JobUpdate};
+        let mut model = updates_tab(language);
+        let rows = model.update_rows();
+        let downloading =
+            |fetched, total| JobState::Downloading(DownloadProgress { fetched, total });
+        for (id, row, state) in [
+            (1, 0, JobState::Installing),
+            (3, 2, downloading(61_200_000, Some(136_000_000))),
+            (4, 3, JobState::Downloaded),
+            (5, 4, downloading(12_300_000, None)),
+        ] {
+            update(
+                &mut model,
+                Msg::App(AppEvent::Job(JobUpdate {
+                    id: JobId(id),
+                    target: rows[row].clone(),
+                    state,
+                })),
+            );
+        }
+        model
+    }
+
+    #[test]
+    fn updates_tab_shows_the_phase_and_progress_of_each_package() {
+        for (language, suffix) in LANGUAGES {
+            insta::assert_snapshot!(
+                format!("updates_phases_{suffix}"),
+                render_big(&joint_update(language)).backend()
+            );
+        }
+    }
+
+    #[test]
+    fn a_download_bar_never_leaves_an_80_column_window() {
+        let screen = render_at(&joint_update(Language::De), 80, 24)
+            .backend()
+            .to_string();
+        assert!(screen.contains("lädt ████░░░░░░  45 %"), "{screen}");
+        assert!(!screen.contains("61,2"), "sizes do not fit: {screen}");
     }
 
     #[test]

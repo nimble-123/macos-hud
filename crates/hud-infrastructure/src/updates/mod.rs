@@ -1,6 +1,7 @@
 //! [`UpdateSource`](hud_application::ports::updates::UpdateSource) adapters.
 
 pub mod brew;
+mod brew_output;
 pub mod npm;
 pub mod skills;
 
@@ -21,6 +22,11 @@ pub(crate) fn success_output(output: &ProcessOutput) -> String {
     } else {
         &output.stdout
     };
+    end_of(text)
+}
+
+/// The last non-empty lines of `text`, credentials in URLs masked.
+pub(crate) fn end_of(text: &str) -> String {
     let lines: Vec<&str> = text
         .lines()
         .map(str::trim)

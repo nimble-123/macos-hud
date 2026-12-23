@@ -2,6 +2,8 @@
 
 use std::sync::Mutex;
 
+use tokio::sync::mpsc;
+
 use crate::process::{ProcessError, ProcessOutput, ProcessRunner, ProcessSpec};
 
 /// Answers each call with the first rule whose argument prefix matches.
@@ -15,6 +17,7 @@ pub(crate) struct FakeRunner {
 pub(crate) enum ProcessErrorKind {
     NotFound,
     TimedOut,
+    Cancelled,
 }
 
 impl FakeRunner {
@@ -63,6 +66,7 @@ impl ProcessRunner for FakeRunner {
         match rule {
             Some(Ok(output)) => Ok(output),
             Some(Err(ProcessErrorKind::NotFound)) => Err(ProcessError::NotFound { program }),
+            Some(Err(ProcessErrorKind::Cancelled)) => Err(ProcessError::Cancelled { program }),
             Some(Err(ProcessErrorKind::TimedOut)) => Err(ProcessError::TimedOut {
                 program,
                 seconds: 1,
@@ -72,5 +76,18 @@ impl ProcessRunner for FakeRunner {
                 self.calls.lock().expect("BUG").last()
             ),
         }
+    }
+
+    /// The canned stdout, then stderr, as one chunk each.
+    async fn run_in_terminal(
+        &self,
+        spec: ProcessSpec,
+        output: mpsc::Sender<Vec<u8>>,
+    ) -> Result<Option<i32>, ProcessError> {
+        let answer = self.run(spec).await?;
+        for text in [answer.stdout, answer.stderr] {
+            let _ = output.send(text.into_bytes()).await;
+        }
+        Ok(answer.code)
     }
 }

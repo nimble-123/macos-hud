@@ -206,24 +206,21 @@ fn on_quit_key(model: &mut Model, key: KeyEvent) -> Vec<Command> {
 fn on_confirm_key(model: &mut Model, key: KeyEvent) -> Vec<Command> {
     match key.code {
         KeyCode::Enter => {
-            let targets = match model.confirm.take() {
-                Some(Confirm::One(target)) => vec![target],
-                Some(Confirm::All(targets)) => targets,
+            let command = match model.confirm.take() {
+                Some(Confirm::One(target)) => UpdateCommand::Install {
+                    target,
+                    confirmed: true,
+                },
+                Some(Confirm::All(targets)) => UpdateCommand::InstallAll {
+                    targets,
+                    confirmed: true,
+                },
                 Some(Confirm::Everything { repos, targets }) => {
                     return crate::bulk::start(model, repos, targets);
                 }
-                None => Vec::new(),
+                None => return Vec::new(),
             };
-            // One job per package: each passes the permit rules on its own.
-            targets
-                .into_iter()
-                .map(|target| {
-                    Command::Updates(UpdateCommand::Install {
-                        target,
-                        confirmed: true,
-                    })
-                })
-                .collect()
+            vec![Command::Updates(command)]
         }
         KeyCode::Esc | KeyCode::Char('n') => {
             model.confirm = None;
@@ -894,9 +891,12 @@ mod tests {
         model
     }
 
-    fn install(name: &str) -> Command {
-        Command::Updates(UpdateCommand::Install {
-            target: InstallTarget::Package(npm_candidate(name, false)),
+    fn install_all(names: &[&str]) -> Command {
+        Command::Updates(UpdateCommand::InstallAll {
+            targets: names
+                .iter()
+                .map(|name| InstallTarget::Package(npm_candidate(name, false)))
+                .collect(),
             confirmed: true,
         })
     }
@@ -911,7 +911,7 @@ mod tests {
         assert_eq!(update(&mut model, key(KeyCode::Char('a'))), Vec::new());
         assert_eq!(
             update(&mut model, key(KeyCode::Enter)),
-            vec![install("a"), install("c")]
+            vec![install_all(&["a", "c"])]
         );
     }
 
@@ -925,7 +925,10 @@ mod tests {
         };
         update(&mut model, Msg::App(AppEvent::Job(running)));
         update(&mut model, key(KeyCode::Char('a')));
-        assert_eq!(update(&mut model, key(KeyCode::Enter)), vec![install("b")]);
+        assert_eq!(
+            update(&mut model, key(KeyCode::Enter)),
+            vec![install_all(&["b"])]
+        );
     }
 
     #[test]

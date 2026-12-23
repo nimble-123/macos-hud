@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-use hud_domain::action::{ActionKind, Outcome};
+use hud_domain::action::{ActionId, ActionKind, Outcome, Trigger};
 use hud_domain::update::{
     AutoInstallPolicy, DenyReason, InstallDecision, InstallPermit, InstallRequest, InstallTarget,
     SourceId, UpdateCandidate, install_decision,
@@ -17,8 +17,14 @@ use tokio_util::sync::CancellationToken;
 
 use crate::event::{AppEvent, UpdateCommand};
 use crate::ports::store::{ActionLog, Clock, InstallHistory, InstallResult};
-use crate::ports::updates::{Availability, InstallOutcome, SourceCheck, UpdateError, UpdateSource};
+use crate::ports::updates::{
+    Availability, DownloadProgress, InstallOutcome, InstallPhase, InstallStep, SourceCheck,
+    UpdateError, UpdateSource,
+};
 use crate::settings::Settings;
+
+/// Steps a source may be ahead of the presentation layer.
+const STEP_BUFFER: usize = 32;
 
 /// State of one source after a check.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,8 +46,14 @@ pub struct JobId(pub u64);
 pub enum JobState {
     /// Waiting for the source's lock.
     Queued,
-    /// The tool is running.
+    /// The tool is running; it does not tell more, or not yet.
     Running,
+    /// The package is being downloaded.
+    Downloading(DownloadProgress),
+    /// Downloaded; waits until the packages before it are installed.
+    Downloaded,
+    /// The package is being installed.
+    Installing,
     /// Installed.
     Succeeded,
     /// The tool asked for a password; nothing was installed.
@@ -60,7 +72,19 @@ impl JobState {
     /// Whether the job is over.
     #[must_use]
     pub fn is_finished(&self) -> bool {
-        !matches!(self, Self::Queued | Self::Running)
+        match self {
+            Self::Queued
+            | Self::Running
+            | Self::Downloading(_)
+            | Self::Downloaded
+            | Self::Installing => false,
+            Self::Succeeded
+            | Self::NeedsInteraction
+            | Self::Denied(_)
+            | Self::Failed(_)
+            | Self::TimedOut
+            | Self::Cancelled => true,
+        }
     }
 }
 
@@ -84,6 +108,26 @@ pub fn target_source(target: &InstallTarget) -> SourceId {
     }
 }
 
+/// A permitted installation on its way through [`Shared::run_permits`].
+struct Job {
+    id: JobId,
+    target: InstallTarget,
+    trigger: Trigger,
+    /// Its entry in the action log; `None` until it started or if logging failed.
+    action: Option<ActionId>,
+    finished: bool,
+}
+
+impl Job {
+    fn report(&self, state: JobState) -> AppEvent {
+        AppEvent::Job(JobUpdate {
+            id: self.id,
+            target: self.target.clone(),
+            state,
+        })
+    }
+}
+
 struct Shared<L, H, C> {
     sources: Vec<Arc<dyn UpdateSource>>,
     log: L,
@@ -98,8 +142,8 @@ struct Shared<L, H, C> {
     /// Set while automatic installations run, so a second check does not
     /// queue the same packages again.
     auto_running: AtomicBool,
-    /// Set once the agent stops: nothing new starts from then on.
-    stopping: AtomicBool,
+    /// Fires once the agent stops: nothing new starts from then on.
+    stopping: CancellationToken,
 }
 
 /// Checks sources on start, on a timer and on request, and runs installations.
@@ -138,7 +182,7 @@ where
                 events,
                 next_job: AtomicU64::new(1),
                 auto_running: AtomicBool::new(false),
-                stopping: AtomicBool::new(false),
+                stopping: CancellationToken::new(),
             }),
         }
     }
@@ -183,13 +227,25 @@ where
                     Some(UpdateCommand::Install { target, confirmed }) => {
                         let shared = Arc::clone(shared);
                         jobs.spawn(async move {
-                            shared.install(target, InstallRequest::Manual { confirmed }).await;
+                            shared
+                                .install(vec![target], InstallRequest::Manual { confirmed })
+                                .await;
                         });
+                    }
+                    Some(UpdateCommand::InstallAll { targets, confirmed }) => {
+                        for group in shared.groups(targets) {
+                            let shared = Arc::clone(shared);
+                            jobs.spawn(async move {
+                                shared
+                                    .install(group, InstallRequest::Manual { confirmed })
+                                    .await;
+                            });
+                        }
                     }
                 },
             }
         }
-        shared.stopping.store(true, Ordering::Release);
+        shared.stopping.cancel();
         if drained {
             // Checks change nothing on the system; waiting for them is pointless.
             for check in &checks {
@@ -262,14 +318,14 @@ impl<L: ActionLog, H: InstallHistory, C: Clock> Shared<L, H, C> {
             return;
         }
         for candidate in candidates {
-            if self.stopping.load(Ordering::Acquire) {
+            if self.stopping.is_cancelled() {
                 break;
             }
             let target = InstallTarget::Package(candidate);
             if let InstallDecision::Allowed(permit) =
                 self.decide(target, InstallRequest::Auto).await
             {
-                self.run_permit(permit).await;
+                self.run_permits(vec![permit]).await;
             }
         }
         self.auto_running.store(false, Ordering::Release);
@@ -299,72 +355,165 @@ impl<L: ActionLog, H: InstallHistory, C: Clock> Shared<L, H, C> {
         install_decision(target, request, self.policy(), needed_before)
     }
 
-    async fn install(&self, target: InstallTarget, request: InstallRequest) {
-        match self.decide(target.clone(), request).await {
-            InstallDecision::Allowed(permit) => self.run_permit(permit).await,
-            InstallDecision::Denied(reason) => {
-                let update = JobUpdate {
-                    id: self.job_id(),
-                    target,
-                    state: JobState::Denied(reason),
-                };
-                let _ = self.send(AppEvent::Job(update)).await;
+    /// Splits targets into what runs as one installation: all of a source
+    /// that installs together, every other target on its own.
+    fn groups(&self, targets: Vec<InstallTarget>) -> Vec<Vec<InstallTarget>> {
+        let mut groups: Vec<Vec<InstallTarget>> = Vec::new();
+        for target in targets {
+            let source = target_source(&target);
+            let together = self
+                .source(source)
+                .is_some_and(|source| source.installs_together());
+            let group = groups
+                .iter_mut()
+                .find(|group| together && group.iter().any(|t| target_source(t) == source));
+            match group {
+                Some(group) => group.push(target),
+                None => groups.push(vec![target]),
             }
         }
+        groups
+    }
+
+    fn source(&self, id: SourceId) -> Option<&Arc<dyn UpdateSource>> {
+        self.sources.iter().find(|source| source.id() == id)
+    }
+
+    /// Applies the rules to each target of one source, then installs the
+    /// allowed ones in one go.
+    async fn install(&self, targets: Vec<InstallTarget>, request: InstallRequest) {
+        let mut permits = Vec::with_capacity(targets.len());
+        for target in targets {
+            match self.decide(target.clone(), request).await {
+                InstallDecision::Allowed(permit) => permits.push(permit),
+                InstallDecision::Denied(reason) => {
+                    let update = JobUpdate {
+                        id: self.job_id(),
+                        target,
+                        state: JobState::Denied(reason),
+                    };
+                    let _ = self.send(AppEvent::Job(update)).await;
+                }
+            }
+        }
+        self.run_permits(permits).await;
     }
 
     fn job_id(&self) -> JobId {
         JobId(self.next_job.fetch_add(1, Ordering::Relaxed))
     }
 
-    async fn run_permit(&self, permit: InstallPermit) {
-        let id = self.job_id();
-        let target = permit.target().clone();
-        let report = |state| {
-            AppEvent::Job(JobUpdate {
-                id,
-                target: target.clone(),
-                state,
-            })
-        };
-        let source_id = target_source(&target);
-        let Some(source) = self
-            .sources
-            .iter()
-            .find(|source| source.id() == source_id)
-            .cloned()
-        else {
-            let _ = self
-                .send(report(JobState::Failed(format!(
-                    "source {source_id:?} not configured"
-                ))))
-                .await;
+    /// Runs installations of one source under its lock, one job per permit.
+    async fn run_permits(&self, permits: Vec<InstallPermit>) {
+        let Some(source_id) = permits.first().map(|permit| target_source(permit.target())) else {
             return;
         };
-        let _ = self.send(report(JobState::Queued)).await;
+        let mut jobs: Vec<Job> = permits
+            .iter()
+            .map(|permit| Job {
+                id: self.job_id(),
+                target: permit.target().clone(),
+                trigger: permit.trigger(),
+                action: None,
+                finished: false,
+            })
+            .collect();
+        let Some(source) = self.source(source_id).cloned() else {
+            let error = format!("source {source_id:?} not configured");
+            self.report_all(&jobs, &JobState::Failed(error)).await;
+            return;
+        };
+        self.report_all(&jobs, &JobState::Queued).await;
         let lock = self.locks.get(&source_id).cloned().unwrap_or_default();
         let _guard = lock.lock().await;
-        if self.stopping.load(Ordering::Acquire) {
+        if self.stopping.is_cancelled() {
             // Queued, never started: nothing to log.
-            let _ = self.send(report(JobState::Cancelled)).await;
+            self.report_all(&jobs, &JobState::Cancelled).await;
             return;
         }
-        let _ = self.send(report(JobState::Running)).await;
+        self.report_all(&jobs, &JobState::Running).await;
+        for job in &mut jobs {
+            self.log_start(job).await;
+        }
 
+        let results = self.run_source(source.as_ref(), permits, &mut jobs).await;
+        for (job, result) in jobs.iter_mut().zip(results) {
+            self.finish(job, result).await;
+        }
+        let _ = self
+            .send(AppEvent::SourceUpdated(check_source(source.as_ref()).await))
+            .await;
+    }
+
+    /// Runs the tool and passes on each step while it does.
+    async fn run_source(
+        &self,
+        source: &dyn UpdateSource,
+        permits: Vec<InstallPermit>,
+        jobs: &mut [Job],
+    ) -> Vec<Result<InstallOutcome, UpdateError>> {
+        let (sender, mut steps) = mpsc::channel(STEP_BUFFER);
+        let mut run = source.install_together(permits, sender, self.stopping.clone());
+        let results = loop {
+            tokio::select! {
+                // Steps first, so none is still waiting when the results arrive.
+                biased;
+                Some(step) = steps.recv() => self.on_step(jobs, step).await,
+                results = &mut run => break results,
+            }
+        };
+        while let Ok(step) = steps.try_recv() {
+            self.on_step(jobs, step).await;
+        }
+        results
+    }
+
+    async fn on_step(&self, jobs: &mut [Job], step: InstallStep) {
+        let Some(job) = jobs.get_mut(step.index).filter(|job| !job.finished) else {
+            return;
+        };
+        let state = match step.phase {
+            InstallPhase::Downloading(progress) => JobState::Downloading(progress),
+            InstallPhase::Downloaded => JobState::Downloaded,
+            InstallPhase::Installing => JobState::Installing,
+            InstallPhase::Finished(result) => {
+                self.finish(job, result).await;
+                return;
+            }
+        };
+        let _ = self.send(job.report(state)).await;
+    }
+
+    async fn report_all(&self, jobs: &[Job], state: &JobState) {
+        for job in jobs {
+            let _ = self.send(job.report(state.clone())).await;
+        }
+    }
+
+    async fn log_start(&self, job: &mut Job) {
         let action = self
             .log
             .start(
                 self.clock.now(),
                 ActionKind::Install,
-                &describe(&target),
-                permit.trigger(),
+                &describe(&job.target),
+                job.trigger,
             )
             .await;
-        if let Err(error) = &action {
-            tracing::warn!(%error, "could not log installation start");
+        match action {
+            Ok(action) => job.action = Some(action),
+            Err(error) => tracing::warn!(%error, "could not log installation start"),
         }
+    }
+
+    /// Logs, remembers and reports how a job ended; only the first result counts.
+    async fn finish(&self, job: &mut Job, result: Result<InstallOutcome, UpdateError>) {
+        if job.finished {
+            return;
+        }
+        job.finished = true;
         let mut summary = None;
-        let state = match source.install(permit).await {
+        let state = match result {
             Ok(InstallOutcome::Installed { output }) => {
                 summary = Some(output).filter(|output| !output.is_empty());
                 JobState::Succeeded
@@ -374,7 +523,7 @@ impl<L: ActionLog, H: InstallHistory, C: Clock> Shared<L, H, C> {
             Err(UpdateError::Cancelled(_)) => JobState::Cancelled,
             Err(error) => JobState::Failed(error.to_string()),
         };
-        if let Ok(action) = action
+        if let Some(action) = job.action
             && let Err(error) = self
                 .log
                 .finish(action, self.clock.now(), log_outcome(&state), summary)
@@ -382,11 +531,8 @@ impl<L: ActionLog, H: InstallHistory, C: Clock> Shared<L, H, C> {
         {
             tracing::warn!(%error, "could not log installation result");
         }
-        self.remember(&target, &state).await;
-        let _ = self.send(report(state)).await;
-        let _ = self
-            .send(AppEvent::SourceUpdated(check_source(source.as_ref()).await))
-            .await;
+        self.remember(&job.target, &state).await;
+        let _ = self.send(job.report(state)).await;
     }
 
     async fn remember(&self, target: &InstallTarget, state: &JobState) {
@@ -417,9 +563,12 @@ fn log_outcome(state: &JobState) -> Outcome {
         JobState::TimedOut => Outcome::TimedOut,
         JobState::Cancelled => Outcome::Cancelled,
         JobState::Failed(message) => Outcome::Failed(message.clone()),
-        JobState::Queued | JobState::Running | JobState::Denied(_) => {
-            Outcome::Skipped(String::new())
-        }
+        JobState::Queued
+        | JobState::Running
+        | JobState::Downloading(_)
+        | JobState::Downloaded
+        | JobState::Installing
+        | JobState::Denied(_) => Outcome::Skipped(String::new()),
     }
 }
 
@@ -471,6 +620,9 @@ mod tests {
         outcome: InstallOutcome,
         /// Behaves like the process runner: a cancel stops the tool.
         cancel: CancellationToken,
+        /// Installs together: downloads all, then installs; the last one fails.
+        together: bool,
+        calls: AtomicUsize,
     }
 
     impl FakeSource {
@@ -487,7 +639,43 @@ mod tests {
                     output: "🍺 wget 1.1".into(),
                 },
                 cancel: CancellationToken::new(),
+                together: false,
+                calls: AtomicUsize::new(0),
             }
+        }
+
+        async fn install_jointly(
+            &self,
+            count: usize,
+            steps: mpsc::Sender<InstallStep>,
+        ) -> Vec<Result<InstallOutcome, UpdateError>> {
+            let half = DownloadProgress {
+                fetched: 5,
+                total: Some(10),
+            };
+            for phase in [InstallPhase::Downloading(half), InstallPhase::Downloaded] {
+                for index in 0..count {
+                    let phase = phase.clone();
+                    let _ = steps.send(InstallStep { index, phase }).await;
+                }
+            }
+            for index in 0..count - 1 {
+                let installed = InstallPhase::Finished(Ok(InstallOutcome::Installed {
+                    output: format!("🍺 {index}"),
+                }));
+                for phase in [InstallPhase::Installing, installed] {
+                    let _ = steps.send(InstallStep { index, phase }).await;
+                }
+            }
+            (0..count)
+                .map(|index| {
+                    if index + 1 == count {
+                        Err(UpdateError::TimedOut("fake"))
+                    } else {
+                        Ok(self.outcome.clone())
+                    }
+                })
+                .collect()
         }
     }
 
@@ -524,6 +712,25 @@ mod tests {
                 }
                 self.installs.fetch_add(1, Ordering::SeqCst);
                 Ok(self.outcome.clone())
+            })
+        }
+        fn installs_together(&self) -> bool {
+            self.together
+        }
+        fn install_together(
+            &self,
+            mut permits: Vec<InstallPermit>,
+            steps: mpsc::Sender<InstallStep>,
+            _stop: CancellationToken,
+        ) -> BoxFuture<'_, Vec<Result<InstallOutcome, UpdateError>>> {
+            Box::pin(async move {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                if self.together {
+                    return self.install_jointly(permits.len(), steps).await;
+                }
+                assert_eq!(permits.len(), 1, "sources get one permit unless they ask");
+                let permit = permits.remove(0);
+                vec![self.install(permit).await]
             })
         }
     }
@@ -719,6 +926,102 @@ mod tests {
         let _ = job_states(&mut agent.events, 3).await;
         assert_eq!(brew.max_parallel.load(Ordering::SeqCst), 1);
         assert_eq!(brew.installs.load(Ordering::SeqCst), 3);
+        agent.stop().await;
+    }
+
+    async fn install_all(agent: &Running, targets: Vec<UpdateCandidate>) {
+        let targets = targets.into_iter().map(InstallTarget::Package).collect();
+        agent
+            .commands
+            .send(UpdateCommand::InstallAll {
+                targets,
+                confirmed: true,
+            })
+            .await
+            .expect("BUG");
+    }
+
+    #[tokio::test]
+    async fn install_all_downloads_every_package_before_installing_the_first() {
+        let mut source = FakeSource::new(SourceId::Homebrew);
+        source.together = true;
+        let brew = Arc::new(source);
+        let mut agent = start(vec![brew.clone() as Arc<dyn UpdateSource>]);
+        let _ = agent.events.recv().await;
+        let names = ["a", "b"].map(|name| candidate(SourceId::Homebrew, name));
+        install_all(&agent, names.to_vec()).await;
+
+        let half = JobState::Downloading(DownloadProgress {
+            fetched: 5,
+            total: Some(10),
+        });
+        assert_eq!(
+            job_states(&mut agent.events, 2).await,
+            vec![
+                JobState::Queued,
+                JobState::Queued,
+                JobState::Running,
+                JobState::Running,
+                half.clone(),
+                half,
+                JobState::Downloaded,
+                JobState::Downloaded,
+                JobState::Installing,
+                JobState::Succeeded,
+                JobState::TimedOut,
+            ]
+        );
+        assert_eq!(brew.calls.load(Ordering::SeqCst), 1);
+        assert!(matches!(
+            agent.events.recv().await,
+            Some(AppEvent::SourceUpdated(_))
+        ));
+        // Every package has its own entry with its own result.
+        let records = agent.log.records.lock().expect("BUG").clone();
+        let outcomes: Vec<_> = records.iter().map(|r| r.outcome.clone()).collect();
+        assert_eq!(
+            outcomes,
+            vec![Some(Outcome::Succeeded), Some(Outcome::TimedOut)]
+        );
+        assert_eq!(records[0].summary.as_deref(), Some("🍺 0"));
+        agent.stop().await;
+    }
+
+    #[tokio::test]
+    async fn install_all_applies_the_rules_to_each_package() {
+        let mut source = FakeSource::new(SourceId::Homebrew);
+        source.together = true;
+        let brew = Arc::new(source);
+        let mut agent = start(vec![brew.clone() as Arc<dyn UpdateSource>]);
+        let _ = agent.events.recv().await;
+        let mut pinned = candidate(SourceId::Homebrew, "pinned");
+        pinned.pinned = true;
+        install_all(
+            &agent,
+            vec![
+                candidate(SourceId::Homebrew, "a"),
+                pinned,
+                candidate(SourceId::Homebrew, "b"),
+            ],
+        )
+        .await;
+        let states = job_states(&mut agent.events, 3).await;
+        assert_eq!(states[0], JobState::Denied(DenyReason::Pinned));
+        let queued = states.iter().filter(|s| **s == JobState::Queued).count();
+        assert_eq!(queued, 2);
+        agent.stop().await;
+    }
+
+    #[tokio::test]
+    async fn install_all_keeps_one_run_per_package_for_other_sources() {
+        let npm = Arc::new(FakeSource::new(SourceId::Npm));
+        let mut agent = start(vec![npm.clone() as Arc<dyn UpdateSource>]);
+        let _ = agent.events.recv().await;
+        let names = ["a", "b"].map(|name| candidate(SourceId::Npm, name));
+        install_all(&agent, names.to_vec()).await;
+        let _ = job_states(&mut agent.events, 2).await;
+        assert_eq!(npm.calls.load(Ordering::SeqCst), 2);
+        assert_eq!(npm.installs.load(Ordering::SeqCst), 2);
         agent.stop().await;
     }
 
