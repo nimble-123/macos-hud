@@ -1,14 +1,14 @@
 # Product Design — hud
 
-**Version:** 0.7.0 · **Status:** zur Prüfung · **Stand:** 2026-10-18
+**Version:** 0.7.0 · **Status:** zur Prüfung · **Stand:** 2026-12-23
 
-Dieses Dokument legt die Produktidentität von `hud` fest. TUI-Theme, README, Diagramme und künftige Grafiken leiten sich davon ab.
+Dieses Dokument legt die Produktidentität von `hud` fest. TUI-Theme, macOS-App, README, Diagramme und künftige Grafiken leiten sich davon ab.
 
 ## 1. Gegenstand
 
 | | |
 |---|---|
-| **Produkt** | `hud`: ein Head-up-Display für die eigene Entwicklermaschine im Terminal |
+| **Produkt** | `hud`: ein Head-up-Display für die eigene Entwicklermaschine, im Terminal und als macOS-Fenster |
 | **Zielgruppe** | Entwickler:innen mit vielen lokalen Repositories, Paketmanagern und KI-Werkzeugen |
 | **Hauptaufgabe** | Auf einen Blick zeigen, *was Aufmerksamkeit braucht*, und Routinearbeit (Fast-Forward, Updates) sicher erledigen |
 
@@ -19,7 +19,7 @@ Moderne Cockpits folgen dem **Dark-Cockpit-Prinzip**: Solange alles normal ist, 
 `hud` übernimmt beides:
 
 1. **Normalzustand ist ruhig.** Aktuelle, saubere Repos und aktuelle Pakete erscheinen in neutraler Schrift. Ein grünes Signal kommt nur kurz nach einer erledigten Aktion.
-2. **Farbe = Bedeutung.** Jede Statusfarbe hat genau eine Bedeutung, überall gleich: TUI, Doku, Diagramme.
+2. **Farbe = Bedeutung.** Jede Statusfarbe hat genau eine Bedeutung, überall gleich: TUI, macOS-App, Doku, Diagramme.
 3. **Magenta = Fokus.** Wie die Kurslinie im Flight Management System markiert Magenta, *wo man gerade ist* (Auswahl, aktiver Tab, Fokus) und ist die Markenfarbe. Magenta kodiert nie einen Status.
 
 ## 3. Farbsystem
@@ -387,7 +387,47 @@ KI-Quellen
 - Fehler nennen Ursache und nächsten Schritt, ohne Entschuldigung: „npm nicht im PATH der Login-Shell gefunden. Installieren oder in der Config `[tools] npm = "…"` setzen.“
 - Geschätzte Werte tragen immer `≈`; in Zusammenfassungen zusätzlich das Wort „Schätzung“ oder „API-Äquivalent“, in Tabellenzellen nur `≈`.
 
-## 8. Wortmarke und README
+## 8. macOS-App
+
+Die App zeigt dieselben Inhalte wie die TUI mit denselben Statusfarben und Symbolformen. Sie nutzt den Platz des Fensters für Details neben den Listen.
+
+### 8.1 Farben und Schrift
+
+Zusätzlich zu 3.1 und 3.2 gelten im Fenster diese Flächen:
+
+| Rolle | Hell | Dunkel | Verwendung |
+|---|---|---|---|
+| `side` | `#EAECE9` | `#11151B` | Seitenleiste |
+| `raised` | `#FBFBFA` | `#1E252E` | Dialoge, hervorgehobene Flächen |
+| `line` | `#D8DBD6` | `#2B333D` | feine Trennlinien |
+| `tint` | `#EBDBE6` | `#34273A` | gewählte Zeile |
+| `on_focus` | `#FFFFFF` | `#161B22` | Text auf `focus` |
+
+`soft` ist im hellen Fenster `#56606B`, damit Hinweise auch auf der Seitenleiste 4.5:1 erreichen. Der Hintergrund des Fensters ist `panel`. Hell oder dunkel folgt macOS, solange `theme = "auto"` gilt.
+
+Titel und große Zahlen stehen in Chakra Petch, Text in IBM Plex Sans, Pfade, Versionen, Befehle und Tabellenzahlen in IBM Plex Mono. Alle Schriften sind in die App eingebettet.
+
+### 8.2 Aufbau
+
+| Element | Regel |
+|---|---|
+| Fenster | 1240 × 860 px beim Start, mindestens 720 × 560 px; die Einrichtung öffnet mit 760 × 620 px |
+| Seitenleiste | 240 px, oben Wortmarke, darunter die sechs Bereiche mit Statussymbol und Anzahl, unten CPU, Speicher und Prozesse; ab 90 % in `caution`. Unter 960 px Fensterbreite 72 px, nur Symbole |
+| Inhalt | Titel, eine Zeile mit der Lage, rechts die Aktionen des Bereichs |
+| Details | rechts neben der Liste, im schmalen Fenster darunter |
+| Fußzeile | nur während Arbeit läuft oder ein Ergebnis zu melden ist |
+
+- Pro Ansicht und Dialog gibt es höchstens eine gefüllte Hauptaktion in `focus`.
+- Die gewählte Zeile trägt `tint`.
+- Laufende Homebrew-Downloads zeigen einen Balken mit Prozent, in den Details zusätzlich geladene und gesamte Megabyte; danach „installiert“ mit Spinner.
+- Dialoge liegen über einem abgedunkelten Fenster und zeigen vor jeder Installation den Befehl, der ausgeführt wird.
+- Symbole sind eingebettete SVGs in der Form der Statussymbole aus 3.2; der Symbolsatz aus 3.4 gilt nur für die TUI.
+
+### 8.3 App-Symbol
+
+Das Logo mit Rand auf dem Raster der macOS-Symbole, Datei `crates/hud-app/assets/hud.icns`.
+
+## 9. Wortmarke und README
 
 - Wortmarke: `hud` in Kleinbuchstaben, Chakra Petch 600, mit einer magentafarbenen Kurslinie als Unterstrich. Dateien: `docs/assets/wordmark.svg` (hell) und `docs/assets/wordmark-dark.svg` (dunkel).
 - Logo: Flight-Path-Vector-Symbol (Kreis mit Flügeln) in `focus` auf `panel` dunkel, mit Horizontlinie in `soft`. Datei: `docs/assets/logo.svg`.
@@ -396,15 +436,15 @@ KI-Quellen
 - Logo, Wortmarke und Social Preview enthalten Text als Pfade (Chakra Petch, IBM Plex Mono), damit GitHub sie ohne Webfonts korrekt darstellt. Erzeugt werden sie mit `uv run scripts/gen-readme-assets.py`, die Social Preview aus dem vorher gerenderten Showcase.
 - Der Showcase ist ein Rendering der echten `view` mit Beispieldaten (115 × 38 Zellen, Hack Nerd Font Mono, PNG). Erzeugt wird er mit `scripts/gen-showcase.sh`.
 
-## 9. Diagramme
+## 10. Diagramme
 
 - Alle Diagramme nutzen das diagram-design-Profil **`hud`** (`~/.diagram-design/profiles/hud.md`, Projekt-Marker `.diagram-design`).
 - Quelle: `docs/diagrams/<name>.html`, eingebettet als exportiertes `docs/diagrams/<name>.svg`.
 - Statusfarben in Diagrammen nur für Ergebnis-Markierungen, immer mit Symbol und Text.
 
-## 10. Barrierefreiheit
+## 11. Barrierefreiheit
 
-- Volle Tastaturbedienung, Maus optional.
+- Volle Tastaturbedienung, Maus optional; in der App ist jede Funktion auch per Maus erreichbar.
 - Kein Status nur über Farbe (siehe 3.2).
-- `NO_COLOR` und 16-Farben-Terminals voll unterstützt.
-- Kontraste ≥ 4.5:1 in hell und dunkel.
+- `NO_COLOR` und 16-Farben-Terminals voll unterstützt (TUI).
+- Kontraste ≥ 4.5:1 in hell und dunkel; für die App prüft das ein Test auf allen Flächen.

@@ -1,0 +1,37 @@
+[package]
+name = "hud-app"
+description = "hud as a macOS app: binary of the window UI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures.workspace = true
+gpui_platform.workspace = true
+hud-application.workspace = true
+hud-gui.workspace = true
+hud-infrastructure.workspace = true
+hud-runtime.workspace = true
+jiff.workspace = true
+sys-locale.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+# Compiling the shaders at start needs no full Xcode on the build machine.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { workspace = true, features = ["runtime_shaders"] }
+
+# hud supports macOS only; Linux is for working on the window and for tests.
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { workspace = true, features = ["x11"] }
+
+[[bin]]
+name = "hud-app"
+path = "src/main.rs"

@@ -4,14 +4,14 @@
 |---|---|
 | **Version** | 0.7.0 |
 | **Status** | zur Prüfung |
-| **Stand** | 2026-10-18 |
-| **Zielplattform** | macOS auf Apple Silicon, Terminal |
+| **Stand** | 2026-12-23 |
+| **Zielplattform** | macOS auf Apple Silicon, Terminal und Fenster-App |
 | **Repository** | `nimble-123/macos-hud` (öffentlich) |
 | **Verwandte Dokumente** | [ARCHITECTURE.md](ARCHITECTURE.md) · [DESIGN.md](DESIGN.md) · Planung: GitHub Issues |
 
 ## 1. Ziel
 
-`hud` ist eine lokale Terminal-App, die Systemstatus, Workspaces, verfügbare Software-Updates und KI-Nutzung an einem Ort zusammenfasst. Sie zeigt vor allem, **was Aufmerksamkeit braucht**, und erledigt Routinearbeit sicher:
+`hud` ist eine lokale App, die Systemstatus, Workspaces, verfügbare Software-Updates und KI-Nutzung an einem Ort zusammenfasst. Es gibt sie in zwei Oberflächen mit denselben Funktionen: im Terminal (TUI, `hud`) und als macOS-Fenster (App, `hud-app`). Sie zeigt vor allem, **was Aufmerksamkeit braucht**, und erledigt Routinearbeit sicher:
 
 - Saubere Git-Repositories werden automatisch per Fast-Forward aktualisiert (pro Workspace abschaltbar).
 - Paket-Updates werden angezeigt, gezielt ausgelöst oder nach ausdrücklichem Opt-in automatisch installiert.
@@ -107,6 +107,10 @@ Entwickler:innen, die mehrere lokale Repositories und CLI-Werkzeuge nutzen und d
 
 ## 5. Bedienung
 
+Beide Oberflächen bieten die Funktionen aus Abschnitt 4 mit denselben Regeln und nutzen dieselbe Config, dieselbe Datenbank und dasselbe Protokoll. Sie können gleichzeitig laufen; Telemetrie von Claude Code empfängt dann nur die zuerst gestartete.
+
+### 5.1 Terminal (TUI)
+
 - Vollständig per Tastatur bedienbar; `?` zeigt die Tasten des aktuellen Tabs und die globalen Tasten
 - Listenauswahl und Zeitraumwahl laufen am Ende um
 - Maus optional: Klick auf Tab, Zeitraum, Zeile oder Fußzeilen-Aktion; ein zweiter Klick auf die gewählte Zeile wirkt wie `Enter`; das Mausrad bewegt die Auswahl bzw. blättert; Dialoge reagieren nur auf Tasten, ein Klick schließt die Hilfe
@@ -120,14 +124,26 @@ Entwickler:innen, die mehrere lokale Repositories und CLI-Werkzeuge nutzen und d
 - Symbolsatz wählbar: Unicode (Default), Nerd-Font-Icons oder ASCII; der Einrichtungsdialog zeigt alle drei zur Auswahl
 - Gestaltung nach [DESIGN.md](DESIGN.md) (Dark-Cockpit-Prinzip, EICAS-Statusfarben)
 
+### 5.2 macOS-App
+
+- Ein Fenster mit Seitenleiste für die sechs Bereiche der TUI-Tabs; die Seitenleiste zeigt je Bereich die offenen Meldungen und dauerhaft CPU, Speicher und Prozessanzahl. Unter 960 px Breite schrumpft sie auf Symbole, Listen und Details stehen dann untereinander
+- Vollständig per Maus und vollständig per Tastatur bedienbar; `⌘1` bis `⌘6` öffnen die Bereiche, `⌘R` prüft, `⌘F` sucht, `⌘,` öffnet die Einstellungen, `?` zeigt alle Tasten. Einzeltasten wirken wie in der TUI, Vim-Tasten gibt es nicht. Dieselben Befehle stehen in der Menüleiste
+- Workspaces, Updates und Protokoll zeigen Details zur gewählten Zeile neben oder unter der Liste
+- Installationen, „Alles aktualisieren“, das Entfernen eines Workspaces und das Einschalten der Telemetrie laufen über einen Bestätigungsdialog; `Enter` bestätigt, `Esc` bricht ab
+- Workspace-Ordner werden über den Ordnerdialog von macOS gewählt
+- Laufende Arbeit und das Ergebnis manueller Aktionen stehen in einer Zeile am unteren Fensterrand, die nur dann sichtbar ist
+- Beenden während einer laufenden Installation fragt nach wie in der TUI, auch beim Schließen des Fensters. Beendet macOS die App über das Dock oder beim Abmelden, bricht hud laufende Installationen ohne Rückfrage ab und wartet, bis die Werkzeuge gestoppt sind
+- Sprache und Theme folgen macOS und sind in den Einstellungen überschreibbar. Der Symbolsatz betrifft nur die TUI
+- Der Einrichtungsdialog hat zwei Schritte: Workspaces und KI-Quellen. Eine ungültige Config zeigt die App mit Fehlermeldung im Fenster
+
 ## 6. Konfiguration
 
 - TOML-Datei unter `~/.config/hud/config.toml` (respektiert `XDG_CONFIG_HOME`)
-- Fehlt die Datei oder enthält sie keinen Workspace, startet der Einrichtungsdialog in drei Schritten: Workspaces (mit Vorschlägen aus dem Home-Verzeichnis), KI-Quellen (Claude Code, Codex), dann Symbolsatz; `Esc` bricht ab, ohne etwas zu schreiben
-- Eine ungültige Config beendet hud vor der Übernahme des Terminals mit Fehlermeldung
+- Fehlt die Datei oder enthält sie keinen Workspace, startet der Einrichtungsdialog, in der TUI in drei Schritten: Workspaces (mit Vorschlägen aus dem Home-Verzeichnis), KI-Quellen (Claude Code, Codex), dann Symbolsatz; `Esc` bricht ab, ohne etwas zu schreiben
+- Eine ungültige Config beendet die TUI vor der Übernahme des Terminals mit Fehlermeldung
 - Änderungen aus dem Einstellungen-Tab werden kommentarerhaltend zurückgeschrieben; die Datei wird vor jedem Schreiben neu gelesen, damit manuelle Änderungen nicht verloren gehen
 - Manuelle Änderungen wirken nach Neustart oder per Taste `r` im Einstellungen-Tab; Werkzeugpfade, die Skills-Quelle und Telemetrie-Einstellungen erst nach Neustart
-- Kommandozeile: `--help`, `--version`, `--reset-config`, `--reset-data`, `--yes`; ein Reset listet die Dateien und fragt nach, ohne Terminal nur mit `--yes`
+- Kommandozeile der TUI: `--help`, `--version`, `--reset-config`, `--reset-data`, `--yes`; ein Reset listet die Dateien und fragt nach, ohne Terminal nur mit `--yes`
 
 ## 7. Datenschutz und Leitplanken
 
@@ -141,7 +157,7 @@ Entwickler:innen, die mehrere lokale Repositories und CLI-Werkzeuge nutzen und d
 
 ## 8. Technische Leitplanken
 
-- **Rust** (Edition 2024), **Ratatui + Crossterm** für die Oberfläche, **Tokio** für Nebenläufigkeit
+- **Rust** (Edition 2024), **Ratatui + Crossterm** für die TUI, **GPUI** für die macOS-App, **Tokio** für Nebenläufigkeit
 - Bestehende Werkzeuge (Git, Homebrew, npm, `npx skills`) werden als Prozesse aufgerufen, nicht nachgebaut
 - **sysinfo** für Systemwerte, **SQLite** für Verlauf und Cache, **TOML + Serde** für die Konfiguration
 - Update- und KI-Integrationen als getrennte Adapter hinter Ports
@@ -167,12 +183,14 @@ Entwickler:innen, die mehrere lokale Repositories und CLI-Werkzeuge nutzen und d
 7. Claude-Code-Daten werden standardmäßig angezeigt; Codex lässt sich in der Config aktivieren und zeigt zusätzlich die Abo-Auslastung.
 8. KI-Sessions, Token und Kosten erscheinen mit Kennzeichnung von Quelle und Genauigkeit für alle fünf Zeiträume.
 9. Beenden während einer laufenden Installation fragt nach und wartet standardmäßig.
-10. Die Oberfläche lässt sich zwischen Deutsch und Englisch umschalten.
-11. Alle Qualitäts-Gates laufen fehlerfrei.
+10. Beide Oberflächen lassen sich zwischen Deutsch und Englisch umschalten.
+11. Die macOS-App zeigt dieselben Daten wie die TUI und löst dieselben Aktionen über dieselben Regeln aus; jede Funktion ist per Maus und per Tastatur erreichbar.
+12. Alle Qualitäts-Gates laufen fehlerfrei.
 
 ## 11. Abgrenzung (nicht enthalten)
 
-- GUI-App oder Web-Dashboard
+- Web-Dashboard und Apps für andere Plattformen als macOS
+- Menüleisten-Symbol, Mitteilungen und Widgets der macOS-App
 - Automatische Aktionen, solange hud nicht läuft (kein Daemon, kein launchd-Agent)
 - Automatische Updates, solange das jeweilige Opt-in deaktiviert ist
 - Verwaltung entfernter Repositories oder Team-Accounts

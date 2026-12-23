@@ -4,7 +4,7 @@ Verbindliche Arbeitsregeln für KI-Agenten und Menschen in diesem Repository. `C
 
 ## Projekt
 
-`hud` ist ein Head-up-Display für die Entwicklermaschine im macOS-Terminal (Rust, Ratatui, Tokio).
+`hud` ist ein Head-up-Display für die Entwicklermaschine, als TUI im macOS-Terminal und als macOS-App (Rust, Ratatui, GPUI, Tokio).
 
 | Dokument | Inhalt |
 |---|---|
@@ -55,16 +55,21 @@ Weicht ein Skill von dieser Datei ab, gilt diese Datei; die Abweichung wird als 
 ## Architekturgrenzen
 
 ```
-hud (Binary, Composition Root)
- ├─ hud-tui            → hud-application, hud-domain
- ├─ hud-infrastructure → hud-application, hud-domain
- └─ hud-application    → hud-domain
+hud (Binary TUI)             hud-app (Binary macOS-App)
+ ├─ hud-tui                   ├─ hud-gui            → hud-application, hud-domain
+ └─ hud-runtime               └─ hud-runtime
+
+hud-runtime (Composition Root)
+ └─ hud-infrastructure → hud-application, hud-domain
+     └─ hud-application → hud-domain
 ```
 
 - `hud-domain`: keine I/O, kein Tokio, kein Serde-Format, kein Ratatui. Regeln sind reine Funktionen.
 - `hud-application`: Use Cases und Ports (Traits). Keine Prozesse, keine Dateien, kein SQLite.
 - `hud-infrastructure`: Adapter. Kein Ratatui.
-- `hud-tui`: kennt `hud-infrastructure` nicht. Enthält alle UI-Texte (i18n).
+- `hud-tui` und `hud-gui`: kennen weder `hud-infrastructure` noch einander. Enthalten alle UI-Texte (i18n) ihrer Oberfläche.
+- `hud-runtime`: baut Adapter und startet Agents. Kein Ratatui, kein GPUI.
+- GPUI nur in `hud-gui` und `hud-app`.
 - Neue Abhängigkeiten nur über `[workspace.dependencies]`.
 
 ## Sicherheitsregeln (nicht verhandelbar)
@@ -92,7 +97,7 @@ hud (Binary, Composition Root)
 ## Tests
 
 - Testnamen beschreiben Verhalten: `sync_decision_skips_when_tracked_changes`.
-- Domain-Regeln: Unit-Tests plus `proptest`. Use Cases: gegen Fakes, `mockall` nur für Aufruf-Verifikation. Adapter: Fixtures und temporäre Git-Repos. TUI: `insta`-Snapshots in `de` und `en`.
+- Domain-Regeln: Unit-Tests plus `proptest`. Use Cases: gegen Fakes, `mockall` nur für Aufruf-Verifikation. Adapter: Fixtures und temporäre Git-Repos. TUI: `insta`-Snapshots in `de` und `en`. App: Tasten gegen das `Model`, Ansichten in einem GPUI-Testfenster.
 
 ## Qualitäts-Gates (vor jedem Commit)
 
@@ -109,7 +114,7 @@ gitleaks git --redact
 
 - Conventional Commits: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`, `perf:`; Scope optional, z. B. `feat(git): …`. Breaking Changes mit `!`.
 - Ein PR = ein Thema. Squash-Merge; der PR-Titel wird zur Commit-Nachricht und steuert release-please.
-- Neue UI-Texte immer in beiden Sprachen (`crates/hud-tui/locales/{de,en}/hud.ftl`).
+- Neue UI-Texte immer in beiden Sprachen (`crates/hud-tui/locales/{de,en}/hud.ftl`, `crates/hud-gui/locales/{de,en}/hud.ftl`).
 - AS-IS-Doku im selben PR anpassen, wenn sich Verhalten, Architektur oder Design ändert (siehe oben).
 
 ## Sprache

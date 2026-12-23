@@ -112,13 +112,11 @@ impl FileContext {
         Self {
             session: file
                 .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|stem| stem.to_string_lossy().into_owned()),
             project_dir: relative
                 .components()
                 .next()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|c| c.as_os_str().to_string_lossy().into_owned()),
             subagent: relative.components().any(|c| c.as_os_str() == "subagents"),
         }
     }

@@ -271,8 +271,7 @@ fn on_remove_key(model: &mut Model, key: KeyEvent) -> Vec<Command> {
         KeyCode::Enter => tab
             .remove
             .take()
-            .map(|path| vec![command(SettingsChange::RemoveWorkspace(path))])
-            .unwrap_or_default(),
+            .map_or_default(|path| vec![command(SettingsChange::RemoveWorkspace(path))]),
         KeyCode::Esc | KeyCode::Char('n') => {
             tab.remove = None;
             Vec::new()

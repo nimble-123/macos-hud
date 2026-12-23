@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="test-pyramid-title test-pyramid-desc" id="test-pyramid-root">
+<svg viewBox="0 0 1000 624" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="test-pyramid-title test-pyramid-desc" id="test-pyramid-root">
         <title id="test-pyramid-title">Tests je Schicht</title>
-        <desc id="test-pyramid-desc">Anzahl der Tests je Crate: hud-domain 47 mit 7 proptest-Eigenschaften, hud-application 60 gegen Fakes, hud-infrastructure 120 mit FakeRunner, Fixtures und temporären Git-Repos, hud-tui 157 mit 72 insta-Snapshots, je Ansicht Deutsch und Englisch, das Binary 13 für CLI und Reset.</desc>
+        <desc id="test-pyramid-desc">Anzahl der Tests je Crate: hud-domain 46 mit 7 proptest-Eigenschaften, hud-application 63 gegen Fakes, hud-infrastructure 156 mit FakeRunner, Fixtures und temporären Git-Repos, hud-tui 205 mit 98 insta-Snapshots, hud-gui 38 mit jeder Ansicht in einem Testfenster, das Binary hud 13 für CLI und Reset.</desc>
   <defs>
       <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
       #test-pyramid-root { --color-paper:   #f2f3f1;
@@ -17,40 +17,47 @@
   </defs>
         
         <rect width="100%" height="100%" fill="#f2f3f1"/>
-        <line x1="360" y1="56" x2="360" y2="408" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.08"/>
-        <line x1="520" y1="56" x2="520" y2="408" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.08"/>
-        <line x1="680" y1="56" x2="680" y2="408" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.08"/>
-        <line x1="200" y1="40" x2="200" y2="420" stroke="#1c2128" stroke-width="1" stroke-opacity="0.25"/>
-        <text x="200" y="440" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">0</text>
-        <text x="360" y="440" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">50</text>
-        <text x="520" y="440" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">100</text>
-        <text x="680" y="440" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">150</text>
-        <text x="440" y="462" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">Tests je Crate (#[test] und #[tokio::test])</text>
+        <line x1="350" y1="56" x2="350" y2="472" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.08"/>
+        <line x1="500" y1="56" x2="500" y2="472" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.08"/>
+        <line x1="650" y1="56" x2="650" y2="472" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.08"/>
+        <line x1="800" y1="56" x2="800" y2="472" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.08"/>
+        <line x1="200" y1="40" x2="200" y2="484" stroke="#1c2128" stroke-width="1" stroke-opacity="0.25"/>
+        <text x="200" y="504" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">0</text>
+        <text x="350" y="504" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">50</text>
+        <text x="500" y="504" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">100</text>
+        <text x="650" y="504" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">150</text>
+        <text x="800" y="504" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">200</text>
+        <text x="500" y="526" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">Tests je Crate (#[test], #[tokio::test] und #[gpui::test])</text>
         <text x="188" y="100" fill="#1c2128" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="end">hud-domain</text>
-        <rect x="200" y="82" width="150.4" height="28" fill="#f2f3f1"/>
-        <rect x="200" y="82" width="150.4" height="28" fill="#b02a8a" stroke="#b02a8a" stroke-width="1" fill-opacity="0.08"/>
-        <text x="360.4" y="94" fill="#b02a8a" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">47</text>
-        <text x="360.4" y="107" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">Unit-Tests, 7 proptest-Eigenschaften der Permit-Regeln</text>
+        <rect x="200" y="82" width="138" height="28" fill="#f2f3f1"/>
+        <rect x="200" y="82" width="138" height="28" fill="#b02a8a" stroke="#b02a8a" stroke-width="1" fill-opacity="0.08"/>
+        <text x="348" y="94" fill="#b02a8a" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">46</text>
+        <text x="348" y="107" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">Unit-Tests, 7 proptest-Eigenschaften der Permit-Regeln</text>
         <text x="188" y="164" fill="#1c2128" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="end">hud-application</text>
-        <rect x="200" y="146" width="192" height="28" fill="#f2f3f1"/>
-        <rect x="200" y="146" width="192" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
-        <text x="402" y="158" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">60</text>
-        <text x="402" y="171" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">Use Cases und Agents gegen handgeschriebene Fakes</text>
+        <rect x="200" y="146" width="189" height="28" fill="#f2f3f1"/>
+        <rect x="200" y="146" width="189" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
+        <text x="399" y="158" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">63</text>
+        <text x="399" y="171" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">Use Cases und Agents gegen handgeschriebene Fakes</text>
         <text x="188" y="228" fill="#1c2128" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="end">hud-infrastructure</text>
-        <rect x="200" y="210" width="384" height="28" fill="#f2f3f1"/>
-        <rect x="200" y="210" width="384" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
-        <text x="594" y="222" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">120</text>
-        <text x="594" y="235" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">FakeRunner, Fixtures (auch .jsonl.zst), temporäre Git-Repos</text>
+        <rect x="200" y="210" width="468" height="28" fill="#f2f3f1"/>
+        <rect x="200" y="210" width="468" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
+        <text x="678" y="222" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">156</text>
+        <text x="678" y="235" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">FakeRunner, Fixtures (auch .jsonl.zst), temporäre Git-Repos</text>
         <text x="188" y="292" fill="#1c2128" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="end">hud-tui</text>
-        <rect x="200" y="274" width="502.4" height="28" fill="#f2f3f1"/>
-        <rect x="200" y="274" width="502.4" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
-        <text x="712.4" y="286" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">157</text>
-        <text x="712.4" y="299" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">update- und Maus-Tests, 72 Snapshots de/en</text>
-        <text x="188" y="356" fill="#1c2128" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="end">hud</text>
-        <rect x="200" y="338" width="41.6" height="28" fill="#f2f3f1"/>
-        <rect x="200" y="338" width="41.6" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
-        <text x="251.6" y="350" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">13</text>
-        <text x="251.6" y="363" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">Binary: CLI und Reset mit tempfile</text>
-        <text x="200" y="506" fill="#47505c" font-size="13" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">Kein Test ruft echtes brew upgrade, npm install -g oder npx auf;</text>
-<text x="200" y="523" fill="#47505c" font-size="13" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">Prozesse laufen gegen den FakeRunner, Git gegen temporäre Repos.</text>
+        <rect x="200" y="274" width="615" height="28" fill="#f2f3f1"/>
+        <rect x="200" y="274" width="615" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
+        <text x="210" y="286" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">205</text>
+        <text x="210" y="299" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">update- und Maus-Tests, 98 Snapshots</text>
+        <text x="188" y="356" fill="#1c2128" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="end">hud-gui</text>
+        <rect x="200" y="338" width="114" height="28" fill="#f2f3f1"/>
+        <rect x="200" y="338" width="114" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
+        <text x="324" y="350" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">38</text>
+        <text x="324" y="363" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">update-Tests, jede Ansicht im Testfenster, Kontraste</text>
+        <text x="188" y="420" fill="#1c2128" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="end">hud</text>
+        <rect x="200" y="402" width="39" height="28" fill="#f2f3f1"/>
+        <rect x="200" y="402" width="39" height="28" fill="#47505c" stroke="#47505c" stroke-width="1" fill-opacity="0.15"/>
+        <text x="249" y="414" fill="#47505c" font-size="11" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="start">13</text>
+        <text x="249" y="427" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start">Binary: CLI und Reset mit tempfile</text>
+        <text x="200" y="570" fill="#47505c" font-size="13" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">Kein Test ruft echtes brew upgrade, npm install -g oder npx auf;</text>
+        <text x="200" y="587" fill="#47505c" font-size="13" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">Prozesse laufen gegen den FakeRunner, Git gegen temporäre Repos.</text>
       </svg>

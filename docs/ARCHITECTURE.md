@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 0.7.0 |
-| **Stand** | 2026-10-17 |
+| **Stand** | 2026-12-23 |
 | **Vorlage** | angelehnt an arc42 (Abschnitte 1–12) |
 | **Verwandte Dokumente** | [PRD.md](PRD.md) · [DESIGN.md](DESIGN.md) · Planung: GitHub Issues |
 
@@ -15,7 +15,7 @@ Alle Diagramme liegen als Quelle in `docs/diagrams/*.html` und eingebettet als `
 
 ### 1.1 Aufgabenstellung
 
-`hud` ist ein Head-up-Display für die eigene Entwicklermaschine im Terminal. Es fasst Systemstatus, Git-Workspaces, Paket-Updates und KI-Nutzung zusammen. Es aktualisiert saubere Repositories automatisch per Fast-Forward und installiert Paket-Updates nach Opt-in. Fachliche Anforderungen: [PRD.md](PRD.md).
+`hud` ist ein Head-up-Display für die eigene Entwicklermaschine, im Terminal und als macOS-App. Es fasst Systemstatus, Git-Workspaces, Paket-Updates und KI-Nutzung zusammen. Es aktualisiert saubere Repositories automatisch per Fast-Forward und installiert Paket-Updates nach Opt-in. Fachliche Anforderungen: [PRD.md](PRD.md).
 
 ### 1.2 Qualitätsziele
 
@@ -42,9 +42,9 @@ Alle Diagramme liegen als Quelle in `docs/diagrams/*.html` und eingebettet als `
 
 | Randbedingung | Erläuterung |
 |---|---|
-| Plattform | macOS auf Apple Silicon, beliebiges Terminal mit mindestens 16 Farben |
-| Sprache | Rust, Edition 2024, Toolchain fixiert per `rust-toolchain.toml` (1.99), `rust-version = "1.99"` |
-| UI | Ratatui + Crossterm |
+| Plattform | macOS auf Apple Silicon, beliebiges Terminal mit mindestens 16 Farben (TUI) bzw. ein Fenster (App) |
+| Sprache | Rust, Edition 2024, Toolchain fixiert per `rust-toolchain.toml` (1.100), `rust-version = "1.100"` |
+| UI | TUI: Ratatui + Crossterm; macOS-App: GPUI (ADR 0012) |
 | Nebenläufigkeit | Tokio (Multi-Thread-Runtime) |
 | Persistenz | SQLite (rusqlite, `bundled`) |
 | Konfiguration | TOML (`toml` zum Lesen über Serde, `toml_edit` zum kommentarerhaltenden Schreiben) |
@@ -88,6 +88,7 @@ Rust-Konventionen nach Rust API Guidelines und den Projekt-Regeln in [AGENTS.md]
 | Schnittstelle | Technik | Details |
 |---|---|---|
 | Terminal | Crossterm, Alternate Screen, Raw Mode, Mouse Capture, OSC 11 | Abschnitt 8.10 |
+| Fenster | GPUI (Metal), Menüleiste, Ordnerdialog, Erscheinungsbild und Sprache von macOS | Abschnitt 5.6 |
 | Git | `git -C <repo> status --porcelain=v2 --branch --untracked-files=normal`, `rev-parse --absolute-git-dir @{upstream}`, `fetch --quiet --prune`, `rev-parse HEAD`, `merge --ff-only --quiet <oid>`, `config user.email`, `log --all --author=… --since=… --format="%H %at"` | Abschnitt 8.5 |
 | Homebrew | `brew update`, `brew outdated --json=v2`, `brew upgrade [--cask] <name>…`, `brew fetch --cask <name>…` | Exit-Code, JSON und Terminal-Ausgabe (Fortschritt), siehe §8.5 |
 | npm | `npm outdated -g --json` (Exit 1 = Updates vorhanden), `npm install -g <name>@<version>` | PATH aus Login-Shell |
@@ -106,7 +107,7 @@ Rust-Konventionen nach Rust API Guidelines und den Projekt-Regeln in [AGENTS.md]
 | Nachvollziehbarkeit (2) | Fast-Forwards und Installationen schreiben vorher und nachher in das `ActionLog`, fehlgeschlagene Fetches nachher. Änderungen an `config.toml` und `~/.claude/settings.json` (beide nur auf ausdrückliche Aktion) werden nicht protokolliert. |
 | Korrektheit (3) | Maschinenlesbare Ausgaben (`--porcelain=v2`, `--json`); tolerante Parser mit Fixture-Tests; `Measured<T>` mit Genauigkeit an den Summen der KI-Nutzung. |
 | Reaktionsfähigkeit (4) | Elm-Architektur: die UI-Schleife macht nie I/O. Alle Arbeit läuft in Tokio-Tasks, Ergebnisse kommen als Events zurück. |
-| Wartbarkeit (5) | **Clean Architecture / Ports & Adapters** mit Crate-Grenzen, die der Compiler durchsetzt. Composition Root nur im Binary. |
+| Wartbarkeit (5) | **Clean Architecture / Ports & Adapters** mit Crate-Grenzen, die der Compiler durchsetzt. Ein gemeinsamer Composition Root (`hud-runtime`) für beide Binaries. |
 
 ---
 
@@ -118,14 +119,17 @@ Rust-Konventionen nach Rust API Guidelines und den Projekt-Regeln in [AGENTS.md]
 
 ```
 Cargo.toml                 Workspace, [workspace.package], [workspace.dependencies], [workspace.lints]
-rust-toolchain.toml        1.99, Komponenten rustfmt + clippy
+rust-toolchain.toml        1.100, Komponenten rustfmt + clippy
 deny.toml                  cargo-deny: Advisories, Lizenzen der Abhängigkeiten, Duplikate, Quellen
 crates/
   hud-domain/              Entities, Value Objects, Regeln (reine Funktionen)
   hud-application/         Use Cases, Agents (je ein Task mit eigenem Timer/Befehlskanal), Ports (Traits), Settings-Modell, Events/Commands
   hud-infrastructure/      Adapter: git, discovery, brew, npm, skills, claude, codex, otlp, claude_settings, sqlite, config, system (sysinfo), clock, process
   hud-tui/                 Ratatui-Präsentation (Elm-Architektur), Einrichtungsdialog, Maus, i18n, Theme, Symbolsätze
-  hud/                     Binary: CLI (--help, --version, --reset-*), Composition Root, Umgebungserkennung, Terminal-Lebenszyklus, Logging, Panic-Hook
+  hud-gui/                 GPUI-Präsentation der macOS-App: Zustand, Ansichten, Einrichtungsdialog, i18n, Theme, Schriften und Symbole
+  hud-runtime/             Composition Root: Adapter bauen, Agents starten und stoppen, Befehle verteilen, Logging
+  hud/                     Binary der TUI: CLI (--help, --version, --reset-*), Umgebungserkennung, Terminal-Lebenszyklus, Panic-Hook
+  hud-app/                 Binary der macOS-App: verbindet GPUI auf dem Haupt-Thread mit den Agents in der Tokio-Runtime
 ```
 
 | Crate | Darf abhängen von | Darf nicht |
@@ -133,8 +137,11 @@ crates/
 | `hud-domain` | `std`, `semver`, `jiff`, `thiserror` | Tokio, I/O, Serde-Formate, Ratatui |
 | `hud-application` | `hud-domain`, `tokio` (`rt-multi-thread`, `macros`, `sync`, `time`), `tokio-util`, `futures`, `jiff`, `tracing`, `thiserror` | Prozesse, Dateisystem, SQLite, Ratatui |
 | `hud-infrastructure` | `hud-application`, `hud-domain`, `tokio` (zusätzlich `process`, `fs`, `io-util`, `rt`, `net`), `tokio-util`, `futures`, `jiff`, `nix` (Signale), `rusqlite`, `rusqlite_migration`, `serde`, `serde_json`, `toml`, `toml_edit`, `sysinfo`, `hyper`, `hyper-util`, `http-body-util` (OTLP), `ruzstd`, `thiserror`, `tracing` | Ratatui, Crossterm |
-| `hud-tui` | `hud-application`, `hud-domain`, `ratatui`, `crossterm`, `fluent-templates`, `jiff`, `tracing` | `hud-infrastructure` |
-| `hud` | `hud-application`, `hud-infrastructure`, `hud-tui` (nicht `hud-domain` direkt), `anyhow`, `crossterm`, `ratatui`, `futures`, `jiff`, `tokio`, `tokio-util`, `tracing`, `tracing-subscriber`, `tracing-appender`, `terminal-colorsaurus`, `sys-locale` | — |
+| `hud-tui` | `hud-application`, `hud-domain`, `ratatui`, `crossterm`, `fluent-templates`, `jiff`, `tracing` | `hud-infrastructure`, `hud-runtime`, `hud-gui` |
+| `hud-gui` | `hud-application`, `hud-domain`, `gpui`, `fluent-templates`, `futures`, `jiff`, `tokio` (nur Kanäle), `tracing` | `hud-infrastructure`, `hud-runtime`, `hud-tui`, Ratatui, Crossterm |
+| `hud-runtime` | `hud-application`, `hud-infrastructure`, `futures`, `jiff`, `tokio`, `tokio-util`, `thiserror`, `tracing`, `tracing-subscriber`, `tracing-appender` | `hud-tui`, `hud-gui`, Ratatui, GPUI |
+| `hud` | `hud-application`, `hud-infrastructure`, `hud-runtime`, `hud-tui` (nicht `hud-domain` direkt), `anyhow`, `crossterm`, `ratatui`, `futures`, `jiff`, `tokio`, `tracing`, `terminal-colorsaurus`, `sys-locale` | `hud-gui`, GPUI |
+| `hud-app` | `hud-application`, `hud-infrastructure`, `hud-runtime`, `hud-gui` (nicht `hud-domain` direkt), `anyhow`, `gpui_platform`, `futures`, `jiff`, `tokio`, `tracing`, `sys-locale` | `hud-tui`, Ratatui, Crossterm |
 
 Abhängigkeitsversionen stehen zentral in `[workspace.dependencies]`; Crates erben mit `dep.workspace = true`.
 
@@ -158,7 +165,7 @@ Abhängigkeitsversionen stehen zentral in `[workspace.dependencies]`; Crates erb
 | `SettingsStore` (in `hud_application::settings`) | Config lesen und kommentarerhaltend schreiben | `TomlSettings` | statisch |
 | `Clock` (in `ports/store.rs`) | aktuelle Zeit | `SystemClock` (Test: `FakeClock`) | statisch |
 
-`OtlpReceiver` implementiert keinen Port. Er ist ein eingehender Adapter: Das Binary bindet ihn beim Start und verbindet ihn über einen Kanal (64) mit dem `TelemetryAgent`, dem er `Vec<TelemetryPoint>` liefert.
+`OtlpReceiver` implementiert keinen Port. Er ist ein eingehender Adapter: `hud-runtime` bindet ihn beim Start und verbindet ihn über einen Kanal (64) mit dem `TelemetryAgent`, dem er `Vec<TelemetryPoint>` liefert.
 
 `ProcessRunner` ist **kein** Application-Port. Er ist ein internes Detail von `hud-infrastructure` (`TokioProcessRunner`), aber ebenfalls ein Trait, damit die Update-Adapter gegen den `FakeRunner` (`updates/fake_runner.rs`) getestet werden können; `GitCli` wird gegen echte temporäre Repositories getestet.
 
@@ -288,7 +295,7 @@ pub enum Outcome { Succeeded, Failed(String), Skipped(String), Cancelled, TimedO
 | `TelemetryAgent` | speichert die Datenpunkte, die der `OtlpReceiver` über einen Kanal liefert, im `TelemetryStore` |
 | `TelemetrySetupAgent` | meldet beim Start und nach jedem `TelemetryCommand` den Zustand von Empfänger und Claude Code (`AppEvent::Telemetry`); `TelemetryCommand::Enable` (Taste `t` nach Bestätigung) ergänzt über den Port `ClaudeSettings` fehlende Einträge in `~/.claude/settings.json`, aber nur, wenn `classify` keinen Konflikt findet |
 
-Befehle der TUI sind nach Agent gruppiert: `Command::Workspaces(WorkspaceCommand)`, `Command::Updates(UpdateCommand)`, `Command::Settings(SettingsCommand)`, `Command::Log(LogCommand)` und `Command::Telemetry(TelemetryCommand)`. Der `Router` im Binary leitet jede Gruppe über einen eigenen begrenzten Kanal (64) an ihren Agent weiter; Ergebnisse kommen gemeinsam als `AppEvent` über einen Kanal (256) zurück. Kein Agent kennt einen anderen: Einstellungen erreichen Workspace-, Updates- und Usage-Agent nur über den `watch`-Kanal des `SettingsAgent`. Nur beim Start gelesen werden `[tools]`, `[updates.skills]` und `[ai.telemetry]`; Änderungen daran brauchen einen Neustart. Die KI-Quellen dagegen baut das Binary immer beide; der `UsageAgent` liest bei jedem Lauf nur die, die `Settings::reads` einschaltet, und läuft nach jeder Änderung der Einstellungen sofort neu.
+Befehle der Oberflächen sind nach Agent gruppiert: `Command::Workspaces(WorkspaceCommand)`, `Command::Updates(UpdateCommand)`, `Command::Settings(SettingsCommand)`, `Command::Log(LogCommand)` und `Command::Telemetry(TelemetryCommand)`. Der `Router` in `hud-runtime` leitet jede Gruppe über einen eigenen begrenzten Kanal (64) an ihren Agent weiter; Ergebnisse kommen gemeinsam als `AppEvent` über einen Kanal (256) zurück. Kein Agent kennt einen anderen: Einstellungen erreichen Workspace-, Updates- und Usage-Agent nur über den `watch`-Kanal des `SettingsAgent`. Nur beim Start gelesen werden `[tools]`, `[updates.skills]` und `[ai.telemetry]`; Änderungen daran brauchen einen Neustart. Die KI-Quellen dagegen baut `hud-runtime` immer beide; der `UsageAgent` liest bei jedem Lauf nur die, die `Settings::reads` einschaltet, und läuft nach jeder Änderung der Einstellungen sofort neu.
 
 | `AppEvent` | Sender | Bedeutung |
 |---|---|---|
@@ -329,6 +336,26 @@ Befehle der TUI sind nach Agent gruppiert: `Command::Workspaces(WorkspaceCommand
 | `theme` | Palette aus [DESIGN.md](DESIGN.md), Farbtiefe, hell/dunkel |
 | `i18n` | Fluent-Loader (`t`, `t_args`, `t_count`) für `locales/{de,en}/hud.ftl`; die `view`-Module bilden Domain-Enums auf Nachrichten-IDs ab |
 
+### 5.6 Ebene 2: Präsentation (`hud-gui`)
+
+Die App folgt demselben Muster wie die TUI: ein `Model`, ein reines `update` und Ansichten, die nur lesen. GPUI liefert Fenster, Eingaben und Zeichnen.
+
+| Modul | Inhalt |
+|---|---|
+| `app` | öffentliche Schnittstelle: `open(host, launch, cx)` öffnet das Fenster; `Host` ist der Trait, über den das Binary Einrichtung und Agents anbietet (`save_setup`, `start` → `Connection { commands, events, shutdown }`). `HudWindow` hält den Bildschirm (Einrichtung, Start, Hauptfenster, Fehler), übersetzt GPUI-Ereignisse in `Msg` und führt `Effect`s aus |
+| `model`, `update` | `Model` und `update(&mut Model, Msg) -> Vec<Effect>`, rein; `Effect::{Run(Command), Reveal, Scroll, PickFolder, Quit}` |
+| `keys`, `menu` | Tasten je Bereich und Dialog als reine Funktion `Key -> Msg`; Menüleiste und `⌘`-Kürzel als GPUI-Actions |
+| `overview`, `repos`, `log`, `settings_rows`, `bulk`, `setup` | Zustand und Zeilen der Bereiche ohne GPUI-Bezug: Meldungen, sichtbare Repos, Protokollfilter, Einstellungen, „Alles aktualisieren“, Einrichtung |
+| `status`, `format`, `calendar`, `theme`, `i18n` | Statuswerte und Texte, Zahlen und Zeiten, Kalenderspalten, Palette aus [DESIGN.md](DESIGN.md), Fluent-Loader für `locales/{de,en}/hud.ftl` |
+| `view` | Ansichten je Bereich, `shell` (Seitenleiste, Fußzeile), `dialogs`, `setup`, gemeinsame Bausteine in `widgets`; Listen mit vielen Zeilen zeichnen nur den sichtbaren Teil |
+| `assets` | eingebettete Schriften (Chakra Petch, IBM Plex Sans und Mono) und SVG-Symbole |
+
+**Threads:** GPUI belegt den Haupt-Thread. `hud-app` startet daneben eine Tokio-Runtime; jede Methode von `Host` läuft dort als Task. Befehle gehen gebündelt über einen begrenzten Kanal (64) an einen Task, der sie über den `Router` verteilt, damit das Fenster nie auf einen Agent wartet; was in den Kanal nicht passt, wartet im Fenster und geht nicht verloren. Ereignisse liest ein GPUI-Task aus dem Kanal der Agents und wendet alle bereits wartenden in einem Durchgang an.
+
+**Beenden:** wie in Abschnitt 6.6. Das Fenster bleibt mit dem Hinweis „wird beendet“ offen, bis `Agents::shutdown` fertig ist, und nimmt bis dahin weiter Ereignisse an. Beendet macOS die App selbst (Dock-Menü, Abmelden), gibt es keine Rückfrage: `on_app_quit` hält das Ende an, bis `Agents::shutdown` laufende Werkzeuge gestoppt hat.
+
+Die Vorschau `cargo run -p hud-gui --example preview -- [de|en] [setup|failed|scan|calm]` zeigt das echte Fenster mit erfundenen Daten, ohne etwas zu lesen oder zu ändern.
+
 ---
 
 ## 6. Laufzeitsicht
@@ -337,7 +364,7 @@ Befehle der TUI sind nach Agent gruppiert: `Command::Workspaces(WorkspaceCommand
 
 ![Start und Erststart](diagrams/startup-flow.svg)
 
-Zuerst wertet hud die Kommandozeile aus (`crates/hud/src/cli.rs`): `-V`/`--version` und `-h`/`--help` geben Text aus und beenden hud. `--reset-config` und `--reset-data` (kombinierbar, beliebige Reihenfolge) löschen die Config bzw. die ganze Datenbank samt `-wal`/`-shm`, nachdem hud die Pfade gezeigt und mit `[y/N]` nachgefragt hat (bei `--reset-data` mit dem Hinweis, dass empfangene Telemetrie verloren geht und die KI-Nutzung neu gelesen wird); nur `y`/`yes` (Groß-/Kleinschreibung egal) gilt als Zustimmung, `-y`/`--yes` überspringt die Frage. Die Ausgabe nennt je Datei `deleted` oder `missing`; fehlende Dateien sind kein Fehler, Logs bleiben erhalten, die TUI startet nicht. Ohne Terminal an stdin und ohne `--yes` bricht hud mit Exit-Code 2 ab. Unbekannte Argumente, `--yes` ohne Reset und Reset gemischt mit anderen Optionen geben die Hilfe auf stderr aus, Exit-Code 2. Ohne Argumente folgt der Start:
+Der Ablauf gilt für die TUI; die macOS-App weicht in den am Ende genannten Punkten ab. Zuerst wertet hud die Kommandozeile aus (`crates/hud/src/cli.rs`): `-V`/`--version` und `-h`/`--help` geben Text aus und beenden hud. `--reset-config` und `--reset-data` (kombinierbar, beliebige Reihenfolge) löschen die Config bzw. die ganze Datenbank samt `-wal`/`-shm`, nachdem hud die Pfade gezeigt und mit `[y/N]` nachgefragt hat (bei `--reset-data` mit dem Hinweis, dass empfangene Telemetrie verloren geht und die KI-Nutzung neu gelesen wird); nur `y`/`yes` (Groß-/Kleinschreibung egal) gilt als Zustimmung, `-y`/`--yes` überspringt die Frage. Die Ausgabe nennt je Datei `deleted` oder `missing`; fehlende Dateien sind kein Fehler, Logs bleiben erhalten, die TUI startet nicht. Ohne Terminal an stdin und ohne `--yes` bricht hud mit Exit-Code 2 ab. Unbekannte Argumente, `--yes` ohne Reset und Reset gemischt mit anderen Optionen geben die Hilfe auf stderr aus, Exit-Code 2. Ohne Argumente folgt der Start:
 
 1. Logging initialisieren (`~/Library/Logs/hud/`).
 2. Config lesen; eine ungültige Config beendet hud mit Fehlermeldung in der Shell, bevor das Terminal übernommen wird.
@@ -348,6 +375,8 @@ Zuerst wertet hud die Kommandozeile aus (`crates/hud/src/cli.rs`): `-V`/`--versi
 7. OTLP-Empfänger öffnen, falls `[ai.telemetry]` aktiv ist (Abschnitt 6.5).
 8. Composition Root: SQLite öffnen, Migrationen ausführen, `action_log`-Einträge älter als 90 Tage löschen; Adapter bauen und die Agents als Tasks starten.
 9. Ereignisschleife; vorher meldet das Binary einmal die Terminalgröße (`Msg::Resize`). Der `WorkspaceAgent` meldet zuerst den `ScanCache`, dann einen lokalen Scan, dann den Git-Kalender und startet direkt danach den ersten Sync mit Fetch.
+
+Die macOS-App (`crates/hud-app`) hat keine Kommandozeile. Schritte 1 bis 3, 7 und 8 laufen über dieselben Funktionen von `hud-runtime`. Eine ungültige Config oder ein Fehler beim Start der Agents erscheint im Fenster. Sprache und Erscheinungsbild liefert macOS, die Einrichtung fragt nicht nach dem Symbolsatz und lässt `icons` in der Config unverändert. macOS startet Apps ohne die Umgebung der Shell: `login_environment` liest deshalb vor dem Öffnen des Fensters mit einem Aufruf der Login-Shell `PATH`, `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR` und `CODEX_HOME`; Werte aus der Umgebung des Prozesses haben bei den drei Verzeichnissen Vorrang. Ohne beschreibbaren Log-Ordner läuft die App ohne Log weiter.
 
 ### 6.2 Automatischer Fast-Forward
 
@@ -443,12 +472,13 @@ Ist `[ai.telemetry]` aktiv (Standard), öffnet das Binary beim Start den `OtlpRe
 | Artefakt | Ort |
 |---|---|
 | Binary | Homebrew-Formel `nimble-123/tap/hud` (Apple-Silicon-Binary aus dem GitHub-Release), alternativ Archiv aus dem Release oder `cargo install --path crates/hud` |
+| macOS-App | aus dem Quelltext mit `scripts/bundle-app.sh`: baut `hud-app` und legt `target/hud.app` an, ad hoc signiert. Das Release enthält sie nicht |
 | Config | `~/.config/hud/config.toml` (respektiert `XDG_CONFIG_HOME`) |
 | Datenbank | `~/Library/Application Support/hud/hud.db` (WAL-Modus) |
-| Logs | `~/Library/Logs/hud/hud.log.YYYY-MM-DD`, 7 Tage aufbewahrt |
+| Logs | `~/Library/Logs/hud/hud.log.YYYY-MM-DD` (TUI) und `hud-app.log.YYYY-MM-DD` (App), je 7 Tage aufbewahrt |
 | Gelesen | `~/.claude/projects/**/*.jsonl` (bzw. `$CLAUDE_CONFIG_DIR/projects`), `~/.codex/{sessions,archived_sessions}/**/*.jsonl[.zst]` (bzw. `$CODEX_HOME`), `~/.claude/settings.json`, Workspace-Ordner |
 | Geschrieben (nach Bestätigung) | Block `env` in `~/.claude/settings.json` |
-| Aufgerufen | `git`, `brew`, `npm`, `npx` aus dem PATH der Login-Shell oder aus `[tools]` (`npx` neben dem konfigurierten `npm`); einmalig `$SHELL` (Standard `/bin/zsh`) zum Auslesen des PATH |
+| Aufgerufen | `git`, `brew`, `npm`, `npx` aus dem PATH der Login-Shell oder aus `[tools]` (`npx` neben dem konfigurierten `npm`); einmalig `$SHELL` (Standard `/bin/zsh`) zum Auslesen des PATH, in der App auch der Verzeichnisse aus Abschnitt 6.1 |
 | Lauscht | `127.0.0.1:4318` (OTLP/HTTP+JSON, nur solange hud läuft; Port über `[ai.telemetry]`) |
 
 Pfade werden aus `$HOME`, `XDG_CONFIG_HOME` (nur wenn absolut), `CLAUDE_CONFIG_DIR`, `CODEX_HOME` und `SHELL` gebildet; ein zusätzliches Crate für Pfade ist nicht nötig.
@@ -501,7 +531,7 @@ Der Permit ist nicht `Clone` und wird bei Benutzung verbraucht (Move). `InstallP
 | Domain | `DomainError` (Validierung von Newtypes) | `thiserror`, keine I/O-Fehler |
 | Application | ein Fehlertyp pro Port (`GitError`, `UpdateError`, `StoreError`, `SettingsError`, `DiscoveryError`, `UsageError`; `ClaudeSettings` liefert `String`) | Ports definieren ihre Fehler; Adapter mappen darauf |
 | Infrastructure | interne Fehler (`ProcessError`, Parse-Fehler) | per `map_err` auf Port-Fehler abgebildet; die Ursache geht als Text in `message` ein |
-| Binary | `anyhow::Result` mit `.context(…)` | nur hier |
+| Binaries | `anyhow::Result` mit `.context(…)` | nur in `hud` und `hud-app`; `hud-runtime` liefert `RuntimeError` |
 
 - Fehlermeldungen klein geschrieben, ohne Satzzeichen am Ende (Rust-Konvention); die TUI setzt sie unübersetzt in eine übersetzte Rahmennachricht ein (z. B. „Fehler: {message}“).
 - Fehler werden genau einmal geloggt, mit voller Ursachenkette.
@@ -512,7 +542,7 @@ Der Permit ist nicht `Clone` und wird bei Benutzung verbraucht (Move). `InstallP
 
 | Mechanismus | Einsatz |
 |---|---|
-| `tokio::sync::mpsc` (begrenzt, 256) | `AppEvent` von den Agents zur TUI |
+| `tokio::sync::mpsc` (begrenzt, 256) | `AppEvent` von den Agents zur Oberfläche |
 | `tokio::sync::mpsc` (begrenzt, 64) | je Agent ein Befehlskanal (`WorkspaceCommand`, `UpdateCommand`, `SettingsCommand`, `LogCommand`, `TelemetryCommand`); außerdem OTLP-Empfänger → `TelemetryAgent` und Aufträge an den SQLite-Thread |
 | `tokio::sync::watch` | aktuelle Einstellungen vom `SettingsAgent` an Workspace-, Updates- und Usage-Agent |
 | `StreamExt::buffer_unordered(8)` | parallele Git-Scans und Commit-Abfragen |
@@ -654,7 +684,7 @@ Die Summen der KI-Nutzung je Zeitraum (Sessions, Token, Kosten, Telemetrie) sind
 
 ### 8.9 Internationalisierung
 
-- Fluent (`fluent-templates`, statischer Loader), Dateien `crates/hud-tui/locales/{de,en}/hud.ftl`.
+- Fluent (`fluent-templates`, statischer Loader), Dateien `crates/hud-tui/locales/{de,en}/hud.ftl` und `crates/hud-gui/locales/{de,en}/hud.ftl`.
 - Nur die Präsentation kennt Texte. Domain und Application liefern Enums (`SkipReason`, `DenyReason`, `Outcome`); die TUI bildet sie auf Nachrichten-IDs ab.
 - Sprache: Config `language`, bei `auto` aus der Systemsprache (`sys-locale`), Fallback Englisch.
 - Ein Test stellt sicher, dass jede Nachrichten-ID in beiden Sprachen existiert.
@@ -673,9 +703,9 @@ Die Summen der KI-Nutzung je Zeitraum (Sessions, Token, Kosten, Telemetrie) sind
 
 ### 8.11 Logging und Beobachtbarkeit
 
-- `tracing` in allen Crates; nur das Binary installiert einen Subscriber.
+- `tracing` in allen Crates; den Subscriber installiert `hud_runtime::init_logging`, aufgerufen vom jeweiligen Binary.
 - `tracing-appender` schreibt täglich rotierend nach `~/Library/Logs/hud/`; stdout gehört der TUI.
-- Filter über `HUD_LOG` (EnvFilter-Syntax), Default `info`; 7 Dateien werden aufbewahrt.
+- Filter über `HUD_LOG` (EnvFilter-Syntax), Default `info` (GPUI: `warn`); je Oberfläche werden 7 Dateien aufbewahrt.
 - Strukturierte Felder statt String-Interpolation (`tracing::warn!(%error, …)`).
 - Keine Prompt-Inhalte, Tokens oder Zugangsdaten im Log.
 
@@ -684,7 +714,7 @@ Die Summen der KI-Nutzung je Zeitraum (Sessions, Token, Kosten, Telemetrie) sind
 - Keine ausgehenden Verbindungen, keine Telemetrie von hud selbst.
 - Der OTLP-Empfänger (ADR 0011) lauscht nur auf `127.0.0.1`, nimmt nur `POST /v1/metrics` mit `application/json` ohne Kompression an (höchstens 4 MiB) und behält je Datenpunkt nur Metrikname, Wert, Zeit, `session.id`, `model` und `type`; `user.email`, Konto- und Organisations-IDs werden beim Parsen verworfen. `/v1/logs` und `/v1/traces` werden angenommen und nicht ausgewertet. Antworten: 405 für andere Methoden, 415 für falschen Typ oder Kompression, 404 für andere Pfade, 413 über 4 MiB, 400 für ungültiges JSON, 503 wenn der Kanal zum `TelemetryAgent` geschlossen ist.
 - Einschalten in Claude Code (`ClaudeSettingsFile`): hud schreibt nur nach Bestätigung im Dialog und nur die metrik-spezifischen Variablen `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://127.0.0.1:<port>/v1/metrics`; nie `OTEL_LOG_*`. hud ergänzt nur fehlende Einträge und ersetzt nie vorhandene Werte. `OTEL_METRICS_EXPORTER` mit mehreren Exportern einschließlich `otlp` ist erlaubt. Ein vorhandenes allgemeines `OTEL_EXPORTER_OTLP_ENDPOINT`, eine Temporality-Präferenz außer `delta` oder sonst abweichende Werte gelten als Konflikt: hud schreibt dann nichts. Die Datei wird vor dem Schreiben neu gelesen, alle anderen Schlüssel behalten Wert und Reihenfolge (`serde_json` mit `preserve_order`), geschrieben wird atomar mit den alten Dateirechten; ungültiges JSON wird nie überschrieben.
-- Fremdwerkzeuge laufen ohne Shell-Interpolation (Argumente als Liste, nie als String an `sh -c`; einzige Ausnahme: das einmalige Auslesen des Login-PATH).
+- Fremdwerkzeuge laufen ohne Shell-Interpolation (Argumente als Liste, nie als String an `sh -c`; einzige Ausnahme: das einmalige Auslesen der Umgebung aus der Login-Shell mit einem festen Skript ohne eingesetzte Werte).
 - `npx skills` läuft mit gepinnter Version, damit kein ungeprüfter neuer Code ausgeführt wird, und mit abgeschalteter Telemetrie (`DISABLE_TELEMETRY`, `DO_NOT_TRACK`).
 - Die Skills-CLI kennt keinen reinen Prüfmodus: `update` vergleicht den Hash aus `~/.agents/.skill-lock.json` mit dem aktuellen Git-Stand der Quelle und installiert sofort.
 - Gelesene KI-Logs: nur Nutzungsfelder werden geparst und gespeichert.
@@ -701,6 +731,7 @@ Die Summen der KI-Nutzung je Zeitraum (Sessions, Token, Kosten, Telemetrie) sind
 | Application | Use-Case- und Agent-Tests gegen handgeschriebene Fakes (`FakeGit`, `FakeDiscovery`, `FakeLog`, `FakeCache`, `FakeHistory`, `FakeClock` in `testing.rs`; lokale `FakeSource`/`FakeStore`); Aufrufe werden über Zähler in den Fakes geprüft (z. B. „Upgrade wurde *nicht* aufgerufen“) | Fakes |
 | Infrastructure | Parser-Tests mit Fixtures (Skills, npm, Claude einschließlich Subagents, Codex einschließlich `.jsonl.zst`); Git-Integrationstests mit temporären Repos und lokalem Bare-Repo als Upstream; Update-Adapter gegen `FakeRunner`; SQLite in-memory | `tempfile` |
 | TUI | `update`- und Maus-Tests (Msg → Model/Commands); Snapshot-Tests von `view` und Einrichtung mit `TestBackend` (Text ohne Farben); jede Ansicht als Paar `…_in_german`/`…_in_english`, auch Dialoge, Hilfe, Einrichtung (beide Schritte), Updates- und Workspaces-Tab | `insta` |
+| macOS-App | Tasten und Ereignisse gegen das `Model`; jeder Bereich und Dialog gezeichnet in einem Testfenster, in beiden Sprachen und zwei Breiten; Kontrast aller Textfarben auf allen Flächen | `gpui` (`test-support`) |
 | Binary | CLI-Auswertung und Reset | `tempfile` |
 
 - Review-Screenshots: `scripts/tui-screenshots.sh` rendert jeden Tab über das Example `hud-tui/examples/screenshot.rs` mit dem echten `view` in SVG und PNG.
@@ -726,6 +757,7 @@ Architekturentscheidungen stehen als einzelne Dateien in [`docs/adr/`](adr/) (Vo
 | [0009](adr/0009-geldbetraege-als-ganzzahlige-mikro-dollar.md) | Geldbeträge als ganzzahlige Mikro-Dollar | akzeptiert |
 | [0010](adr/0010-untracked-dateien-blockieren-fast-forward-nicht.md) | Untracked Dateien blockieren den Fast-Forward nicht | akzeptiert |
 | [0011](adr/0011-otlp-empfaenger-auf-localhost.md) | OTLP-Empfänger auf localhost für Claude-Code-Telemetrie | akzeptiert |
+| [0012](adr/0012-gpui-fuer-die-macos-app.md) | GPUI für die macOS-App neben der TUI | akzeptiert |
 
 ---
 
@@ -767,6 +799,8 @@ Architekturentscheidungen stehen als einzelne Dateien in [`docs/adr/`](adr/) (Vo
 | Große KI-Historie (GB) | langsamer Erstimport | inkrementell per Byte-Offset, Erstimport im Hintergrund (Hinweis „wird gelesen“ bis zum ersten Bericht) |
 | Viele Repos | viele parallele Fetches | höchstens 8 gleichzeitig (`buffer_unordered`), Intervall, Fehler pro Repo |
 | release-please und Cargo-Workspace mit vererbter Version | Versions-Bump greift nicht | TOML-Updater auf `workspace.package.version`; CI prüft den Release-PR mit `--locked` |
+| GPUI ist jung und ändert seine API | Updates brechen den Build der App | Version fixiert, GPUI nur in `hud-gui` und `hud-app` (ADR 0012) |
+| TUI und App laufen gleichzeitig | zwei Instanzen wollen dasselbe Repo oder Paket ändern | Fast-Forward auf fest gepinnte Commit-IDs, Sperren von Git und Homebrew; SQLite im WAL-Modus; ein belegter OTLP-Port ist ein Zustand, kein Fehler |
 
 ---
 
@@ -776,7 +810,7 @@ Architekturentscheidungen stehen als einzelne Dateien in [`docs/adr/`](adr/) (Vo
 |---|---|
 | **Adapter** | Implementierung eines Ports in `hud-infrastructure` |
 | **Agent** | langlebiger Tokio-Task in `hud-application`, der Befehle einer Gruppe annimmt, periodische Arbeit selbst taktet und Ergebnisse als `AppEvent` sendet, z. B. `WorkspaceAgent` |
-| **Composition Root** | Stelle im Binary, an der Adapter erzeugt und in Use Cases und Agents injiziert werden |
+| **Composition Root** | Stelle (`hud-runtime`), an der Adapter erzeugt und in Use Cases und Agents injiziert werden |
 | **Dark Cockpit** | Gestaltungsprinzip: Normalzustand ohne Farbe, nur Abweichungen hervorgehoben |
 | **EICAS** | Engine Indication and Crew Alerting System; Vorbild für die Statusfarben |
 | **Fast-Forward (FF)** | Branch auf den Upstream-Stand vorziehen, ohne Merge-Commit |
