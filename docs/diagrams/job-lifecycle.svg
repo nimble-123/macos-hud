@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 920 568" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="job-lifecycle-title job-lifecycle-desc" id="job-lifecycle-root">
         <title id="job-lifecycle-title">Lebenszyklus eines Installations-Jobs</title>
-        <desc id="job-lifecycle-desc">Zustände einer Installation: manuell abgelehnte Anfragen enden als Denied, mit Permit wartet der Job als Queued auf die Sperre seiner Quelle, läuft als Running und endet als Succeeded, NeedsInteraction, Failed, TimedOut oder Cancelled; beim Beenden werden wartende Jobs abgebrochen.</desc>
+        <desc id="job-lifecycle-desc">Zustände einer Installation: manuell abgelehnte Anfragen enden als Denied, mit Permit wartet der Job als Queued auf die Sperre seiner Quelle, läuft als Running (bei Homebrew weiter als Downloading, Downloaded und Installing) und endet als Succeeded, NeedsInteraction, Failed, TimedOut oder Cancelled; beim Beenden werden wartende Jobs abgebrochen.</desc>
         <defs>
       <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
       #job-lifecycle-root { --color-paper:   #f2f3f1;
@@ -45,7 +45,7 @@
         <rect x="360" y="176" width="160" height="56" rx="8" fill="#f2f3f1"/>
 <rect x="360" y="176" width="160" height="56" rx="8" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
 <text x="440.0" y="201.5" fill="#1c2128" font-size="12" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle" font-weight="600">Running</text>
-<text x="440.0" y="216.5" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Werkzeug läuft</text>
+<text x="440.0" y="216.5" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">lädt, installiert</text>
         <rect x="620" y="176" width="160" height="56" rx="8" fill="#f2f3f1"/>
 <rect x="620" y="176" width="160" height="56" rx="8" fill="#b02a8a" stroke="#b02a8a" stroke-width="1" fill-opacity="0.08"/>
 <text x="700.0" y="201.5" fill="#1c2128" font-size="12" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle" font-weight="600">Succeeded</text>
@@ -71,6 +71,7 @@
 <text x="312" y="94" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">Auto-Installation nach jeder Prüfung</text>
         <text x="40" y="456" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">Nur Installationen sind Jobs. Automatisch abgelehnte erzeugen keinen;</text>
 <text x="40" y="474" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">die Sperre gilt je Quelle (Homebrew, npm, Skills), nicht je Paket.</text>
+<text x="40" y="492" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" text-anchor="start" font-style="italic">Homebrew meldet in Running auch Downloading, Downloaded und Installing.</text>
         <line x1="40" y1="512" x2="880" y2="512" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.1"/>
 <text x="40" y="528" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.18em">LEGENDE</text>
 <circle cx="134" cy="527" r="6" fill="#1c2128"/>

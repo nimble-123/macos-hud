@@ -2,8 +2,7 @@
 //! fast-forward for every repository behind and an installation for every
 //! package, with one progress until all of them have ended.
 //!
-//! Each part still passes its own permit in the agents; this only bundles
-//! the requests the Workspaces and Updates tabs send one by one.
+//! Each part still passes its own permit in the agents.
 
 use std::time::Instant;
 
@@ -71,7 +70,8 @@ pub(crate) fn ask(model: &mut Model) {
 }
 
 /// Starts every part after the confirmation: one fast-forward per
-/// repository and one confirmed installation per package.
+/// repository and one confirmed request for all packages, so a source can
+/// install its packages together.
 pub(crate) fn start(
     model: &mut Model,
     repos: Vec<RepoPath>,
@@ -81,9 +81,9 @@ pub(crate) fn start(
         .iter()
         .cloned()
         .map(|repo| Command::Workspaces(WorkspaceCommand::FastForward(repo)))
-        .chain(targets.iter().cloned().map(|target| {
-            Command::Updates(UpdateCommand::Install {
-                target,
+        .chain((!targets.is_empty()).then(|| {
+            Command::Updates(UpdateCommand::InstallAll {
+                targets: targets.clone(),
                 confirmed: true,
             })
         }))
@@ -269,8 +269,8 @@ mod tests {
             vec![
                 Command::Workspaces(WorkspaceCommand::FastForward(repo("/ws/a"))),
                 Command::Workspaces(WorkspaceCommand::FastForward(repo("/ws/b"))),
-                Command::Updates(UpdateCommand::Install {
-                    target: wget(),
+                Command::Updates(UpdateCommand::InstallAll {
+                    targets: vec![wget()],
                     confirmed: true,
                 }),
             ]

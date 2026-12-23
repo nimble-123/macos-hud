@@ -190,6 +190,7 @@ Homebrew   7.0.9                                                       Quelle un
 ▌ ◆ wget                  1.21.4 → 1.24.5                              Auswahl in focus
   ▲ firefox               118.0 → 119.0          Major-Update
   ○ node@20               20.11.0 → 20.18.1      gepinnt
+  ⠋ jq                    1.8.1 → 1.9.0          lädt ████░░░░░░  45 %  Download mit Fortschritt
   ⠋ wrangler              4.81.0 → 4.151.1       läuft                 Spinner statt Statussymbol
 
 Skills   1.7.2
@@ -199,12 +200,13 @@ Skills   1.7.2
 
 - Je Quelle ein Kopf mit Werkzeugversion; fehlt das Werkzeug, steht dort „✖ nicht gefunden“ und darunter in `muted`, wo hud gesucht hat und welcher Schlüssel unter `[tools]` hilft (Skills: `npx`, gesucht neben `npm`); ist es defekt, „✖ Fehler: …“. Scheitert die Prüfung, steht darunter eine Zeile „✖ Fehler: …“. Ohne Updates zeigt die Quelle „○ alles aktuell“. Zwischen den Quellen steht eine Leerzeile.
 - Je Paket Statussymbol, Name, `aktuell → neu` und eine Notiz: Zustand der Installation, „Major-Update“ oder „gepinnt“. Gepinnte Pakete sind nicht installierbar.
-- Installationszustände: „wartet“, „läuft“, „installiert“ (●), „braucht ein Passwort, im Terminal ausführen“ (▲), „abgebrochen“ (▲), „nicht erlaubt“, „fehlgeschlagen: …“, „Zeitüberschreitung“ (✖). „installiert“ bleibt bis zur nächsten Prüfung stehen; bei der Homebrew-Formel `hud` selbst heißt es „installiert, hud neu starten“.
+- Installationszustände: „wartet“, „läuft“, „lädt“, „geladen“ (wartet auf die Installation), „wird installiert“, „installiert“ (●), „braucht ein Passwort, im Terminal ausführen“ (▲), „abgebrochen“ (▲), „nicht erlaubt“, „fehlgeschlagen: …“, „Zeitüberschreitung“ (✖). „installiert“ bleibt bis zur nächsten Prüfung stehen; bei der Homebrew-Formel `hud` selbst heißt es „installiert, hud neu starten“.
+- „lädt“ trägt einen Balken aus 10 Zellen (gefüllt in `advisory`, Rest in `rule`), den Anteil und, wenn die Breite reicht, die Größen in `muted`: „lädt ████░░░░░░  45 %  61,2 / 136,0 MB“. Ist die Gesamtgröße unbekannt, steht dort nur die geladene Menge („lädt 12,3 MB“).
 - Skills meldet keine einzelnen Updates; der Tab zeigt die Zahl installierter Skills und eine Zeile „Alle Skills aktualisieren“.
 - `u` oder `Enter` öffnet einen zentrierten Bestätigungsdialog in `focus` mit dem genauen Befehl. Bei einem Major-Update warnt eine Zeile in `caution` (▲ Major-Update: kann inkompatible Änderungen enthalten.). `Enter` installiert, `Esc` oder `n` bricht ab; solange der Dialog offen ist, gehen alle Tasten an ihn.
-- `a` öffnet denselben Dialog für alle Zeilen, die sich jetzt installieren lassen (ohne gepinnte und bereits laufende): Titel „Alle Updates installieren?“, je Quelle Name und Anzahl („Homebrew 3 Pakete“, bei Skills „alle Skills“), darunter bei Major-Updates „▲ Major-Updates: <Namen>“ in `caution`. `Enter` startet für jedes Paket einen eigenen Job mit eigener Permit-Prüfung; gibt es nichts zu installieren, öffnet sich kein Dialog.
+- `a` öffnet denselben Dialog für alle Zeilen, die sich jetzt installieren lassen (ohne gepinnte und bereits laufende): Titel „Alle Updates installieren?“, je Quelle Name und Anzahl („Homebrew 3 Pakete“, bei Skills „alle Skills“), darunter bei Major-Updates „▲ Major-Updates: <Namen>“ in `caution`. `Enter` startet für jedes Paket einen eigenen Job mit eigener Permit-Prüfung; Homebrew lädt erst alle Pakete und installiert dann; gibt es nichts zu installieren, öffnet sich kein Dialog.
 - `r` prüft die Quellen sofort.
-- Laufende Installationen erscheinen auf allen Tabs in der Fortschrittszeile der Fußzeile, vor Scan und Sync.
+- Laufende Installationen erscheinen auf allen Tabs in der Fortschrittszeile der Fußzeile, vor Scan und Sync; genannt wird der Befehl des Pakets, das gerade installiert wird, sonst der eines ladenden.
 - Nach `f` (oder `Enter`) im Workspaces-Tab zeigt die Fortschrittszeile gleich nach den Installationen „Fast-Forward <Repo> …“ und nach dem Ergebnis 5 s lang eine Rückmeldung mit Statussymbol: „<Repo>: bereits aktuell, nichts zu tun“ (●), „<Repo>: Fast-Forward: N Commits“ (●), „<Repo>: nicht aktualisiert, <Grund>“ (▲) oder die Fehlermeldung (✖).
 - Nach `r` im Updates-Tab zeigt die Fortschrittszeile „Update-Prüfung läuft…“, bis die Ergebnisse da sind; ein weiteres `r` startet währenddessen keine zweite Prüfung.
 

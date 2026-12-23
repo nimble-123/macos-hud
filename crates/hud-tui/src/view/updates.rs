@@ -1,6 +1,6 @@
 //! Updates tab: sources, candidates, job states and the confirmation dialog.
 
-use hud_application::ports::updates::{Availability, UpdateError};
+use hud_application::ports::updates::{Availability, DownloadProgress, UpdateError};
 use hud_application::usecases::updates::{JobState, SourceReport};
 use hud_domain::update::{InstallTarget, PackageKind, SourceId, UpdateCandidate, VersionBump};
 use ratatui::Frame;
@@ -13,6 +13,7 @@ use crate::Model;
 use crate::i18n::{t, t_args, t_count};
 use crate::icons::{Source, Status, source_glyph, status_glyph};
 use crate::model::Confirm;
+use crate::settings::Language;
 
 /// The package name column grows with the window between these widths.
 const MIN_NAME_WIDTH: usize = 12;
@@ -20,6 +21,8 @@ const MAX_NAME_WIDTH: usize = 44;
 const VERSION_WIDTH: usize = 26;
 /// Width of the install dialogs, borders included.
 const DIALOG_WIDTH: u16 = 72;
+/// Cells of the bar that shows a download.
+const BAR_WIDTH: usize = 10;
 
 pub(super) fn render(model: &Model, frame: &mut Frame, area: Rect) {
     let language = model.settings.language;
@@ -246,7 +249,7 @@ fn candidate_line<'a>(
         Style::new().fg(theme.ink)
     };
     let versions = format!("{} → {}", candidate.current, candidate.latest);
-    Line::from(vec![
+    let mut spans = vec![
         Span::styled(
             if selected { "▌" } else { " " },
             Style::new().fg(theme.focus),
@@ -260,7 +263,51 @@ fn candidate_line<'a>(
             super::clip(&note, rest),
             Style::new().fg(theme.status(status)),
         ),
-    ])
+    ];
+    if let Some(JobState::Downloading(progress)) = model.job_for(target).map(|job| &job.state) {
+        let left = rest.saturating_sub(note.chars().count());
+        spans.extend(download_spans(model, *progress, left));
+    }
+    Line::from(spans)
+}
+
+/// ` ████░░░░░░ 45 %  20,3 / 45,0 MB` after the note, as far as it fits in
+/// `width`; without a known size only what has arrived.
+fn download_spans<'a>(model: &Model, progress: DownloadProgress, width: usize) -> Vec<Span<'a>> {
+    let theme = &model.theme;
+    let language = model.settings.language;
+    let muted = Style::new().fg(theme.muted);
+    let fetched = megabytes(progress.fetched, language);
+    let mut spans = Vec::new();
+    let sizes = match (progress.percent(), progress.total) {
+        (Some(percent), Some(total)) => {
+            let filled = usize::from(percent) * BAR_WIDTH / 100;
+            let accent = Style::new().fg(theme.status(Status::Advisory));
+            spans.extend([
+                Span::styled(format!(" {}", "█".repeat(filled)), accent),
+                Span::styled("░".repeat(BAR_WIDTH - filled), Style::new().fg(theme.rule)),
+                Span::styled(format!(" {percent:>3} %"), muted),
+            ]);
+            format!("  {fetched} / {} MB", megabytes(total, language))
+        }
+        _ if progress.fetched > 0 => format!(" {fetched} MB"),
+        _ => String::new(),
+    };
+    let used: usize = spans.iter().map(Span::width).sum();
+    if used + sizes.chars().count() <= width {
+        spans.push(Span::styled(sizes, muted));
+    }
+    spans
+}
+
+/// `45,3` or `45.3`: megabytes of 1,000,000 bytes, as Homebrew shows them.
+fn megabytes(bytes: u64, language: Language) -> String {
+    let tenths = bytes / 100_000;
+    let separator = match language {
+        Language::De => ',',
+        Language::En => '.',
+    };
+    format!("{}{separator}{}", tenths / 10, tenths % 10)
 }
 
 fn update_all_line<'a>(
@@ -303,6 +350,9 @@ fn job_status(model: &Model, target: &InstallTarget) -> Option<(Status, String)>
     Some(match &job.state {
         JobState::Queued => (Status::Advisory, t(language, "job-queued")),
         JobState::Running => (Status::Advisory, t(language, "job-running")),
+        JobState::Downloading(_) => (Status::Advisory, t(language, "job-downloading")),
+        JobState::Downloaded => (Status::Advisory, t(language, "job-downloaded")),
+        JobState::Installing => (Status::Advisory, t(language, "job-installing")),
         JobState::Succeeded if crate::model::hud_update(target).is_some() => {
             (Status::Ok, t(language, "job-succeeded-restart"))
         }

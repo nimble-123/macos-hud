@@ -1,16 +1,20 @@
 //! Running external tools: one place for timeouts, environment and output limits.
 
 use std::ffi::OsString;
+use std::fs::File;
 use std::future::Future;
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
+use nix::fcntl::{FcntlArg, FdFlag, fcntl};
+use nix::pty::{Winsize, openpty};
 use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
-use tokio::process::Command;
-use tokio::sync::OnceCell;
+use tokio::process::{Child, Command};
+use tokio::sync::{OnceCell, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 /// Only the end of a tool's output is kept; it is what explains a failure.
@@ -18,6 +22,15 @@ pub const OUTPUT_LIMIT: usize = 64 * 1024;
 
 /// How long a cancelled tool may take to stop after SIGTERM before SIGKILL.
 pub const TERMINATE_GRACE: Duration = Duration::from_secs(5);
+
+/// Width of the terminal [`ProcessRunner::run_in_terminal`] offers, wide
+/// enough that tools do not shorten names.
+pub const TERMINAL_COLUMNS: u16 = 200;
+const TERMINAL_ROWS: u16 = 50;
+
+/// How long to wait for the rest of the output after a tool in a terminal
+/// ended; a process it left behind can keep the terminal open.
+const DRAIN_GRACE: Duration = Duration::from_secs(1);
 
 /// What to run. Arguments are passed as a list and never through a shell.
 #[derive(Debug, Clone)]
@@ -100,6 +113,18 @@ pub trait ProcessRunner: Send + Sync {
         &self,
         spec: ProcessSpec,
     ) -> impl Future<Output = Result<ProcessOutput, ProcessError>> + Send;
+
+    /// Runs the process with a terminal as its output, so tools draw their
+    /// progress. Everything it prints, control sequences included, goes to
+    /// `output` as it appears; the result is the exit code.
+    ///
+    /// stdin stays closed: the terminal is for output only. Dropping the
+    /// future kills the process and its children.
+    fn run_in_terminal(
+        &self,
+        spec: ProcessSpec,
+        output: mpsc::Sender<Vec<u8>>,
+    ) -> impl Future<Output = Result<Option<i32>, ProcessError>> + Send;
 }
 
 /// Runs processes with Tokio, using the PATH of the login shell.
@@ -185,6 +210,14 @@ impl ProcessRunner for TokioProcessRunner {
     async fn run(&self, spec: ProcessSpec) -> Result<ProcessOutput, ProcessError> {
         run_with_path(spec, &self.path().await, &self.stop).await
     }
+
+    async fn run_in_terminal(
+        &self,
+        spec: ProcessSpec,
+        output: mpsc::Sender<Vec<u8>>,
+    ) -> Result<Option<i32>, ProcessError> {
+        run_in_terminal_with_path(spec, &self.path().await, &self.stop, output).await
+    }
 }
 
 /// Runner with a fixed `PATH`; resolves the login shell without recursion.
@@ -194,6 +227,14 @@ impl ProcessRunner for FixedPathRunner {
     async fn run(&self, spec: ProcessSpec) -> Result<ProcessOutput, ProcessError> {
         run_with_path(spec, &self.0, &Stop::default()).await
     }
+
+    async fn run_in_terminal(
+        &self,
+        spec: ProcessSpec,
+        output: mpsc::Sender<Vec<u8>>,
+    ) -> Result<Option<i32>, ProcessError> {
+        run_in_terminal_with_path(spec, &self.0, &Stop::default(), output).await
+    }
 }
 
 async fn run_with_path(
@@ -201,14 +242,110 @@ async fn run_with_path(
     path: &OsString,
     stop: &Stop,
 ) -> Result<ProcessOutput, ProcessError> {
+    let mut command = command(&spec, path);
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let child = command
+        .spawn()
+        .map_err(|source| spawn_error(&spec.program, source))?;
+    let group = process_group(&child);
+    let output = supervise(&spec, group, stop, child.wait_with_output()).await?;
+    Ok(ProcessOutput {
+        code: output.status.code(),
+        stdout: tail(&output.stdout),
+        stderr: tail(&output.stderr),
+    })
+}
+
+async fn run_in_terminal_with_path(
+    spec: ProcessSpec,
+    path: &OsString,
+    stop: &Stop,
+    output: mpsc::Sender<Vec<u8>>,
+) -> Result<Option<i32>, ProcessError> {
+    let io_error = |source| ProcessError::Io {
+        program: spec.program.clone(),
+        source,
+    };
+    let (screen, stdout, stderr) = terminal().map_err(io_error)?;
+    let mut command = command(&spec, path);
+    command.stdout(stdout).stderr(stderr);
+    let mut child = command
+        .spawn()
+        .map_err(|source| spawn_error(&spec.program, source))?;
+    // It holds our copies of the terminal; the output only ends once they are closed.
+    drop(command);
+    let group = process_group(&child);
+    let mut abandoned = KillOnDrop(group);
+    let drained = forward(screen, output).map_err(io_error)?;
+    supervise(&spec, group, stop, async {
+        let status = child.wait().await?;
+        // From here on the id may belong to another process.
+        abandoned.0 = None;
+        let _ = tokio::time::timeout(DRAIN_GRACE, drained).await;
+        Ok(status.code())
+    })
+    .await
+}
+
+/// Kills the process group unless it was cleared before.
+struct KillOnDrop(Option<Pid>);
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        if self.0.is_some() {
+            signal(self.0, Signal::SIGKILL);
+        }
+    }
+}
+
+/// A new terminal: the side to read from and the tool's stdout and stderr.
+fn terminal() -> std::io::Result<(File, Stdio, Stdio)> {
+    let size = Winsize {
+        ws_row: TERMINAL_ROWS,
+        ws_col: TERMINAL_COLUMNS,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    let pty = openpty(&size, None)?;
+    // Without this, tools started meanwhile would inherit both sides and keep them open.
+    fcntl(&pty.master, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC))?;
+    fcntl(&pty.slave, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC))?;
+    let stderr = pty.slave.try_clone()?;
+    Ok((File::from(pty.master), pty.slave.into(), stderr.into()))
+}
+
+/// Sends what appears on `screen` to `output`; the receiver resolves once
+/// the terminal is closed.
+///
+/// A plain thread instead of `spawn_blocking`: a process that outlives the
+/// tool can keep the terminal open, and the runtime would wait for the
+/// blocked read when hud quits.
+fn forward(
+    mut screen: File,
+    output: mpsc::Sender<Vec<u8>>,
+) -> std::io::Result<oneshot::Receiver<()>> {
+    let (done, drained) = oneshot::channel();
+    std::thread::Builder::new()
+        .name("tool-output".to_owned())
+        .spawn(move || {
+            let mut buffer = [0; 4096];
+            // Linux reports a closed terminal as an error, macOS as end of file.
+            while let Ok(read @ 1..) = screen.read(&mut buffer) {
+                // Keeps reading without a receiver, so the tool never blocks on a full terminal.
+                let _ = output.blocking_send(buffer[..read].to_vec());
+            }
+            let _ = done.send(());
+        })?;
+    Ok(drained)
+}
+
+fn command(spec: &ProcessSpec, path: &OsString) -> Command {
     let mut command = Command::new(&spec.program);
     command
         .args(&spec.args)
         .env("PATH", path)
         .envs(spec.env.iter().map(|(key, value)| (key, value)))
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
         // Its own process group: no tool can take over the terminal, and a
         // signal to the group also reaches the tool's own children.
         .process_group(0)
@@ -217,14 +354,23 @@ async fn run_with_path(
     if let Some(cwd) = &spec.cwd {
         command.current_dir(cwd);
     }
-    let child = command
-        .spawn()
-        .map_err(|source| spawn_error(&spec.program, source))?;
-    let group = child
+    command
+}
+
+fn process_group(child: &Child) -> Option<Pid> {
+    child
         .id()
         .and_then(|id| i32::try_from(id).ok())
-        .map(Pid::from_raw);
-    let wait = child.wait_with_output();
+        .map(Pid::from_raw)
+}
+
+/// Waits for a started process within its timeout and stops it when hud quits.
+async fn supervise<T>(
+    spec: &ProcessSpec,
+    group: Option<Pid>,
+    stop: &Stop,
+    wait: impl Future<Output = std::io::Result<T>>,
+) -> Result<T, ProcessError> {
     tokio::pin!(wait);
     let finished = tokio::select! {
         finished = tokio::time::timeout(spec.timeout, &mut wait) => finished,
@@ -243,14 +389,9 @@ async fn run_with_path(
             seconds: spec.timeout.as_secs(),
         });
     };
-    let output = waited.map_err(|source| ProcessError::Io {
+    waited.map_err(|source| ProcessError::Io {
         program: spec.program.clone(),
         source,
-    })?;
-    Ok(ProcessOutput {
-        code: output.status.code(),
-        stdout: tail(&output.stdout),
-        stderr: tail(&output.stderr),
     })
 }
 
@@ -389,6 +530,77 @@ mod tests {
         let spec = ProcessSpec::new("sleep", &["5"], Duration::from_millis(100));
         let error = runner().run(spec).await.unwrap_err();
         assert!(matches!(error, ProcessError::TimedOut { .. }), "{error}");
+    }
+
+    async fn in_terminal(script: &str) -> (Option<i32>, String) {
+        let (sender, mut receiver) = mpsc::channel(1);
+        let spec = ProcessSpec::new("sh", &["-c", script], Duration::from_secs(5));
+        let collect = async {
+            let mut screen = Vec::new();
+            while let Some(chunk) = receiver.recv().await {
+                screen.extend(chunk);
+            }
+            String::from_utf8(screen).expect("BUG: utf-8")
+        };
+        let runner = runner();
+        let (code, screen) = tokio::join!(runner.run_in_terminal(spec, sender), collect);
+        (code.expect("BUG: sh must run"), screen)
+    }
+
+    #[tokio::test]
+    async fn a_tool_in_a_terminal_sees_one_for_its_output_but_not_for_its_input() {
+        let (code, screen) = in_terminal(
+            "test -t 1 && echo out; test -t 2 && echo err >&2; test -t 0 || echo closed; exit 3",
+        )
+        .await;
+        assert_eq!(code, Some(3));
+        assert_eq!(screen, "out\r\nerr\r\nclosed\r\n");
+    }
+
+    #[tokio::test]
+    async fn a_process_left_behind_does_not_keep_the_terminal_run_open() {
+        let started = std::time::Instant::now();
+        let (sender, _receiver) = mpsc::channel(8);
+        let spec = ProcessSpec::new("sh", &["-c", "sleep 4 &"], Duration::from_secs(10));
+        let code = runner().run_in_terminal(spec, sender).await.expect("BUG");
+        assert_eq!(code, Some(0));
+        assert!(started.elapsed() < Duration::from_secs(3));
+    }
+
+    #[tokio::test]
+    async fn dropping_a_run_in_a_terminal_kills_the_children_too() {
+        let dir = tempfile::tempdir().expect("BUG");
+        let mark = dir.path().join("mark");
+        let script = format!("(sleep 1; touch '{}') & wait", mark.display());
+        let (sender, _receiver) = mpsc::channel(8);
+        let runner = runner();
+        let spec = ProcessSpec::new("sh", &["-c", &script], Duration::from_secs(10));
+        let run = runner.run_in_terminal(spec, sender);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(300), run)
+                .await
+                .is_err()
+        );
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        assert!(!mark.exists(), "the child outlived the run");
+    }
+
+    #[tokio::test]
+    async fn cancel_stops_a_tool_in_a_terminal() {
+        let (runner, cancel) = cancellable(Duration::from_secs(5));
+        let (sender, _receiver) = mpsc::channel(8);
+        let run = tokio::spawn(async move {
+            runner
+                .run_in_terminal(
+                    ProcessSpec::new("sleep", &["30"], Duration::from_secs(60)),
+                    sender,
+                )
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        cancel.cancel();
+        let error = run.await.expect("BUG: task").unwrap_err();
+        assert!(matches!(error, ProcessError::Cancelled { .. }), "{error}");
     }
 
     fn cancellable(grace: Duration) -> (TokioProcessRunner, CancellationToken) {

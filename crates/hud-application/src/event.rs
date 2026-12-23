@@ -142,4 +142,12 @@ pub enum UpdateCommand {
         /// The user confirmed the system-wide change in a dialog.
         confirmed: bool,
     },
+    /// Install several updates; sources that can do so install theirs
+    /// together (Homebrew: first every download, then the installations).
+    InstallAll {
+        /// What to install; each target passes the rules on its own.
+        targets: Vec<InstallTarget>,
+        /// The user confirmed the system-wide changes in a dialog.
+        confirmed: bool,
+    },
 }
