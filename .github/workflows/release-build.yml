@@ -1,8 +1,8 @@
 name: Release-Build
 
-# Builds the macOS binary for Apple Silicon.
-# - Release PRs from release-please and PRs touching this workflow: build and package only, as a check.
-# - Published release: build, attest, attach archive + checksum, then update the formula in
+# Builds the terminal binary and the macOS app for Apple Silicon.
+# - Release PRs from release-please and PRs touching the packaging: build and package only, as a check.
+# - Published release: build, attest, attach archives + checksums, then update the formulae in
 #   nimble-123/homebrew-tap. Fires only because release-please runs with RELEASE_PLEASE_TOKEN.
 # - Manual: rebuild and upload for an existing tag.
 # The build job only reads; writing happens in "publish" and "homebrew", never on PRs.
@@ -41,6 +41,9 @@ jobs:
           filters: |
             packaging:
               - .github/workflows/release-build.yml
+              - scripts/bundle-app.sh
+              - scripts/homebrew-formula.sh
+              - crates/hud-app/**
 
   build:
     name: Release-Build (Apple Silicon)
@@ -104,7 +107,58 @@ jobs:
           tar -C dist/stage -czf "dist/${archive}" hud LICENSE README.md
           (cd dist && shasum -a 256 "${archive}" > "${archive}.sha256")
           rm -rf dist/stage
+
+      - name: Bundle the app
+        env:
+          CARGO_BUILD_TARGET: aarch64-apple-darwin
+          COPYFILE_DISABLE: "1" # no ._ files in the archive
+        run: |
+          scripts/bundle-app.sh
+          plutil -lint target/hud.app/Contents/Info.plist
+          actual="$(plutil -extract CFBundleShortVersionString raw target/hud.app/Contents/Info.plist)"
+          [ "${actual}" = "${{ steps.version.outputs.version }}" ] || {
+            echo "app says '${actual}', expected '${{ steps.version.outputs.version }}'" >&2
+            exit 1
+          }
+          archive="hud-app-${{ steps.version.outputs.version }}-aarch64-apple-darwin.tar.gz"
+          mkdir -p dist/stage
+          cp -R target/hud.app LICENSE README.md dist/stage/
+          tar -C dist/stage -czf "dist/${archive}" hud.app LICENSE README.md
+          (cd dist && shasum -a 256 "${archive}" > "${archive}.sha256")
+          rm -rf dist/stage
           ls -l dist
+
+      # Installs the archive the way users get it, opens the app and quits it again.
+      - name: Install and open the app
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          archive="$PWD/dist/hud-app-${{ steps.version.outputs.version }}-aarch64-apple-darwin.tar.gz"
+          sha="$(shasum -a 256 "${archive}" | cut -d' ' -f1)"
+          brew tap-new --no-git local/check
+          scripts/homebrew-formula.sh hud-app "file://${archive}" "${sha}" \
+            > "$(brew --repository local/check)/Formula/hud-app.rb"
+          brew install local/check/hud-app
+          brew test local/check/hud-app
+          hud-app
+          sleep 15
+          mkdir -p check
+          screencapture -x check/window.png || true
+          pgrep -x hud-app
+          grep "starting hud" "$HOME"/Library/Logs/hud/hud-app.log.*
+          osascript -e 'tell application id "io.github.nimble-123.hud" to quit'
+          for _ in $(seq 20); do pgrep -x hud-app > /dev/null || break; sleep 1; done
+          if pgrep -x hud-app; then echo "the app did not quit" >&2; exit 1; fi
+          cat "$HOME"/Library/Logs/hud/hud-app.log.*
+
+      - name: Keep the picture of the window
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window
+          path: check/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Keep artifact
         uses: actions/upload-artifact@v7
@@ -152,12 +206,13 @@ jobs:
           ### Install
 
           ```bash
-          brew install nimble-123/tap/hud
+          brew install nimble-123/tap/hud       # terminal
+          brew install nimble-123/tap/hud-app   # macOS app
           ```
 
-          Or download `hud-*-aarch64-apple-darwin.tar.gz` (Apple Silicon), unpack it and put `hud` on your `PATH`. The binary is not signed or notarized; if macOS blocks a browser download, run `xattr -d com.apple.quarantine hud`.
+          Or download `hud-<version>-aarch64-apple-darwin.tar.gz` (Apple Silicon), unpack it and put `hud` on your `PATH`. Binary and app are not notarized; if macOS blocks a browser download, run `xattr -d com.apple.quarantine hud`.
 
-          Verify the origin: `gh attestation verify hud-*-aarch64-apple-darwin.tar.gz --repo nimble-123/macos-hud`
+          Verify the origin: `gh attestation verify <archive> --repo nimble-123/macos-hud`
           EOF
             printf '%s\n\n%s\n' "${notes}" "$(cat note.md)" > notes.md
             gh release edit "${TAG}" --notes-file notes.md
@@ -190,48 +245,36 @@ jobs:
         if: steps.token.outputs.present == 'true'
         with:
           repository: nimble-123/homebrew-tap
+          path: tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
-      # The whole formula is generated, so the first release creates it as well.
-      - name: Write formula for the new archive
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          path: source
+
+      # The formulae are generated as a whole, so the first release creates them as well.
+      - name: Write formulae for the new archives
         if: steps.token.outputs.present == 'true'
         env:
           REPO: ${{ github.repository }}
         run: |
-          version="${TAG#v}"
-          archive="hud-${version}-aarch64-apple-darwin.tar.gz"
-          url="https://github.com/${REPO}/releases/download/${TAG}/${archive}"
-          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "${archive}" "${url}"
-          sha="$(sha256sum "${archive}" | cut -d' ' -f1)"
-          rm "${archive}"
-          mkdir -p Formula
-          cat > Formula/hud.rb <<EOF
-          class Hud < Formula
-            desc "Heads-up display for your developer machine in the terminal"
-            homepage "https://github.com/${REPO}"
-            url "${url}"
-            sha256 "${sha}"
-            license :cannot_represent
-
-            depends_on arch: :arm64
-            depends_on :macos
-
-            def install
-              bin.install "hud"
-            end
-
-            test do
-              assert_match "hud #{version}", shell_output("#{bin}/hud --version")
-            end
-          end
-          EOF
-          grep -qxF "  sha256 \"${sha}\"" Formula/hud.rb
-          cat Formula/hud.rb
+          mkdir -p tap/Formula
+          for name in hud hud-app; do
+            archive="${name}-${TAG#v}-aarch64-apple-darwin.tar.gz"
+            url="https://github.com/${REPO}/releases/download/${TAG}/${archive}"
+            curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "${archive}" "${url}"
+            sha="$(sha256sum "${archive}" | cut -d' ' -f1)"
+            source/scripts/homebrew-formula.sh "${name}" "${url}" "${sha}" > "tap/Formula/${name}.rb"
+            grep -qxF "  sha256 \"${sha}\"" "tap/Formula/${name}.rb"
+            cat "tap/Formula/${name}.rb"
+          done
 
       - name: Commit if changed
         if: steps.token.outputs.present == 'true'
+        working-directory: tap
         run: |
-          git add Formula/hud.rb
+          git add Formula/hud.rb Formula/hud-app.rb
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

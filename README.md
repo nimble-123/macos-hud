@@ -74,7 +74,7 @@ With a [Nerd Font](https://www.nerdfonts.com) such as Hack Nerd Font, set `icons
 
 ### Window app
 
-The same features as a native macOS window, built with [GPUI](https://github.com/zed-industries/gpui): a sidebar with open notices and system load, details next to every list, folders picked with the system dialog, and light, dark and language following macOS. It shares the configuration, database and rules with the terminal version. Releases do not include it yet; [build it from source](#from-source).
+The same features as a native macOS window, built with [GPUI](https://github.com/zed-industries/gpui): a sidebar with open notices and system load, details next to every list, folders picked with the system dialog, and light, dark and language following macOS. It shares the configuration, database and rules with the terminal version. [Install it](#install) next to the terminal version or on its own.
 
 ## Safe by construction
 
@@ -94,12 +94,13 @@ The rule lives in a pure function in the domain layer. Passing it is the only wa
 hud runs on macOS on Apple Silicon. With [Homebrew](https://brew.sh), from the [nimble-123/tap](https://github.com/nimble-123/homebrew-tap) tap:
 
 ```bash
-brew install nimble-123/tap/hud
+brew install nimble-123/tap/hud       # terminal
+brew install nimble-123/tap/hud-app   # macOS app
 ```
 
-Update with `brew upgrade hud`; every release updates the formula automatically.
+Open the app with `hud-app`, or put it in your Applications folder with the command Homebrew prints. Update with `brew upgrade hud hud-app`; every release updates both formulae automatically.
 
-Or download `hud-<version>-aarch64-apple-darwin.tar.gz` (Apple Silicon only) from the [latest release](https://github.com/nimble-123/macos-hud/releases/latest), unpack it and put `hud` on your `PATH`. The binary is not signed or notarized; if macOS blocks a browser download, run `xattr -d com.apple.quarantine hud`. To check that an archive was built by this repository's release workflow:
+Or download `hud-<version>-aarch64-apple-darwin.tar.gz` (Apple Silicon only) from the [latest release](https://github.com/nimble-123/macos-hud/releases/latest), unpack it and put `hud` on your `PATH`. The app is in `hud-app-<version>-aarch64-apple-darwin.tar.gz`. Neither is notarized; if macOS blocks a browser download, run `xattr -d com.apple.quarantine hud` (for the app `xattr -dr com.apple.quarantine hud.app`). To check that an archive was built by this repository's release workflow:
 
 ```bash
 gh attestation verify hud-<version>-aarch64-apple-darwin.tar.gz --repo nimble-123/macos-hud

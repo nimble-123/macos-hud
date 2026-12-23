@@ -262,11 +262,15 @@ fn version(ui: &Ui<'_>) -> Div {
         .items_center()
         .text_size(px(12.))
         .text_color(palette.soft)
-        .child(
-            div()
-                .flex_1()
-                .child(format!("hud {}", ui.model.environment.version)),
-        )
+        .child(div().flex_1().map(|line| {
+            match &ui.model.installed {
+                // After an update the running version is the old one.
+                Some(installed) => line
+                    .text_color(palette.status(Status::Advisory))
+                    .child(ui.ta("version-restart", &[("installed", installed.as_str())])),
+                None => line.child(format!("hud {}", ui.model.environment.version)),
+            }
+        }))
         .child(
             div()
                 .id("show-keys")

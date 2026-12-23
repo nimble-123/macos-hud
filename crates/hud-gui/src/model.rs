@@ -14,7 +14,7 @@ use hud_domain::WorkspacePath;
 use hud_domain::action::ActionRecord;
 use hud_domain::activity::ActivityCalendar;
 use hud_domain::git::{RepoPath, SkipReason};
-use hud_domain::update::{InstallTarget, SourceId};
+use hud_domain::update::{InstallTarget, PackageKind, SourceId, Version};
 use hud_domain::usage::Period;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -173,6 +173,8 @@ pub(crate) struct Model {
     pub(crate) jobs: BTreeMap<JobId, JobUpdate>,
     /// Installations that ended since the start.
     pub(crate) finished_jobs: BTreeMap<JobId, JobUpdate>,
+    /// Version of the app installed while this one runs; it starts with a restart.
+    pub(crate) installed: Option<Version>,
     /// Index into [`Model::update_rows`].
     pub(crate) update_selected: usize,
     /// The run started by "update everything", until its result has shown.
@@ -197,6 +199,18 @@ pub(crate) struct Model {
     /// Recent load, oldest first.
     pub(crate) load: VecDeque<SystemSample>,
     pub(crate) volumes: Vec<Volume>,
+}
+
+/// The version `target` installs when it is the Homebrew formula of this app.
+pub(crate) fn app_update(target: &InstallTarget) -> Option<&Version> {
+    let InstallTarget::Package(candidate) = target else {
+        return None;
+    };
+    let name = candidate.name.as_str();
+    let is_app = candidate.source == SourceId::Homebrew
+        && candidate.kind == PackageKind::Formula
+        && (name == "hud-app" || name.ends_with("/hud-app"));
+    is_app.then_some(&candidate.latest)
 }
 
 impl Model {
@@ -236,6 +250,7 @@ impl Model {
             usage: None,
             period: Period::default(),
             telemetry: None,
+            installed: None,
             telemetry_requested: false,
             actions: Vec::new(),
             log: LogView::default(),

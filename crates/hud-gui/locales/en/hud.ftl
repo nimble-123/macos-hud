@@ -64,6 +64,7 @@ job-downloading = downloading
 job-downloaded = downloaded
 job-installing = installing
 job-succeeded = installed
+version-restart = hud { $installed } is installed, restart
 job-needs-interaction = needs a password
 job-password-hint = Run the command yourself in a terminal.
 job-denied = not allowed

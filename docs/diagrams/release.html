@@ -61,7 +61,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 960 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="release-title release-desc">
 <title id="release-title">Release-Pipeline</title>
-<desc id="release-desc">Release-Pipeline: release-please erzeugt Release-PR und GitHub-Release; Release-Build baut auf macOS das Binary für Apple Silicon (aarch64) und prüft --version; Publish hängt Archiv, Prüfsumme und Build-Attestation an das Release; der Tap-Job schreibt Formula/hud.rb in nimble-123/homebrew-tap, von wo brew installiert. Release-PRs werden nur gebaut.</desc>
+<desc id="release-desc">Release-Pipeline: release-please erzeugt Release-PR und GitHub-Release; Release-Build baut auf macOS Binary und App für Apple Silicon (aarch64), prüft --version und öffnet die App zur Probe; Publish hängt Archive, Prüfsumme und Build-Attestation an das Release; der Tap-Job schreibt Formula/hud.rb und Formula/hud-app.rb in nimble-123/homebrew-tap, von wo brew installiert. Release-PRs werden nur gebaut.</desc>
 <defs>
   <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#47505c"/></marker>
   <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b02a8a"/></marker>
@@ -76,9 +76,9 @@
 <rect x="163.5" y="126" width="45.0" height="12" rx="2" fill="#f2f3f1"/>
 <text x="186" y="135" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">RELEASE</text>
 <rect x="362.2" y="126" width="39.7" height="12" rx="2" fill="#f2f3f1"/>
-<text x="382" y="135" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">ARCHIV</text>
+<text x="382" y="135" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">ARCHIVE</text>
 <rect x="558.2" y="126" width="39.7" height="12" rx="2" fill="#f2f3f1"/>
-<text x="578" y="135" fill="#13738a" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">FORMEL</text>
+<text x="578" y="135" fill="#13738a" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">FORMELN</text>
 <rect x="759.4" y="126" width="29.1" height="12" rx="2" fill="#f2f3f1"/>
 <text x="774" y="135" fill="#13738a" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">BREW</text>
 <rect x="147.7" y="246" width="76.6" height="12" rx="2" fill="#f2f3f1"/>
@@ -98,7 +98,7 @@
 <text x="284.0" y="147.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">Release-Build</text>
 <text x="284.0" y="159.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">aarch64-apple-darwin</text>
 <text x="284.0" y="171.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">cargo build --release</text>
-<text x="284.0" y="183.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">--version-Prüfung</text>
+<text x="284.0" y="183.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">hud · hud.app</text>
 <rect x="408" y="96" width="144" height="112" rx="6" fill="#f2f3f1"/>
 <rect x="408" y="96" width="144" height="112" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
 <rect x="416" y="102" width="41.3" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
@@ -114,22 +114,22 @@
 <text x="676.0" y="147.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">Homebrew-Tap</text>
 <text x="676.0" y="159.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">nimble-123/</text>
 <text x="676.0" y="171.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">homebrew-tap</text>
-<text x="676.0" y="183.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Formula/hud.rb</text>
+<text x="676.0" y="183.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">hud.rb · hud-app.rb</text>
 <rect x="800" y="96" width="144" height="112" rx="6" fill="#f2f3f1"/>
 <rect x="800" y="96" width="144" height="112" rx="6" fill="rgba(71,80,92,0.1)" stroke="#5a6470" stroke-width="1"/>
 <rect x="808" y="102" width="27.0" height="12" rx="2" fill="transparent" stroke="rgba(90,100,112,0.4)" stroke-width="0.8"/>
 <text x="821.5" y="111" fill="#5a6470" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">USER</text>
 <text x="872.0" y="153.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">Mac</text>
 <text x="872.0" y="165.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">brew install</text>
-<text x="872.0" y="177.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">nimble-123/tap/hud</text>
+<text x="872.0" y="177.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">hud · hud-app</text>
 <text x="16" y="300" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" font-style="italic">release-please läuft mit RELEASE_PLEASE_TOKEN;</text>
 <text x="16" y="318" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" font-style="italic">nur so löst das Release den Build aus.</text>
-<text x="504" y="300" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" font-style="italic">Ohne HOMEBREW_TAP_TOKEN bleibt die Formel</text>
+<text x="504" y="300" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" font-style="italic">Ohne HOMEBREW_TAP_TOKEN bleiben die Formeln</text>
 <text x="504" y="318" fill="#1c2128" font-size="14" font-family="'IBM Plex Serif', serif" font-style="italic">unverändert, der Lauf warnt nur.</text>
 <line x1="40" y1="356" x2="920" y2="356" stroke="rgba(28,33,40,0.1)" stroke-width="0.8"/>
 <text x="40" y="372" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGENDE</text>
 <rect x="40.0" y="383" width="14" height="10" rx="2" fill="rgba(176,42,138,0.08)" stroke="#b02a8a" stroke-width="1"/>
-<text x="60.0" y="391" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">baut das Binary</text>
+<text x="60.0" y="391" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">baut Binary und App</text>
 <line x1="150.5" y1="388" x2="178.5" y2="388" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
 <text x="186.5" y="391" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">Release-Ereignis</text>
 <line x1="281.7" y1="388" x2="309.7" y2="388" stroke="#13738a" stroke-width="1.2" marker-end="url(#arrow-link)"/>
