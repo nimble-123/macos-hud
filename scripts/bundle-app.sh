@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds target/hud.app from the release binary of hud-app and signs it ad hoc,
-# so macOS starts it on this machine. Needs macOS.
+# so macOS starts it. Needs macOS. CARGO_BUILD_TARGET is respected.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,7 +12,7 @@ version="$(cd "$root" && cargo pkgid -p hud-app | sed 's/.*[#@]//')"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$target/release/hud-app" "$app/Contents/MacOS/hud-app"
+cp "$target/${CARGO_BUILD_TARGET:+$CARGO_BUILD_TARGET/}release/hud-app" "$app/Contents/MacOS/hud-app"
 cp "$root/crates/hud-app/assets/hud.icns" "$app/Contents/Resources/hud.icns"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

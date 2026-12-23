@@ -64,6 +64,7 @@ job-downloading = lädt
 job-downloaded = geladen
 job-installing = wird installiert
 job-succeeded = installiert
+version-restart = hud { $installed } ist installiert, neu starten
 job-needs-interaction = braucht ein Passwort
 job-password-hint = Führe den Befehl selbst im Terminal aus.
 job-denied = nicht erlaubt

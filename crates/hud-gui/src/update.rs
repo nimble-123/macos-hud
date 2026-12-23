@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use hud_application::ports::telemetry::{ClaudeTelemetry, ReceiverState};
 use hud_application::settings::SettingsChange;
-use hud_application::usecases::updates::JobUpdate;
+use hud_application::usecases::updates::{JobState, JobUpdate};
 use hud_application::usecases::workspaces::{RepoReport, WorkspaceReport};
 use hud_application::{
     AppEvent, Command, LogCommand, ReportSource, SettingsCommand, TelemetryCommand, UpdateCommand,
@@ -19,7 +19,9 @@ use jiff::Timestamp;
 
 use crate::bulk::Bulk;
 use crate::log::{self, Filter};
-use crate::model::{Dialog, FastForwardNotice, LOAD_SAMPLES, Model, Scan, Section, wrap_step};
+use crate::model::{
+    Dialog, FastForwardNotice, LOAD_SAMPLES, Model, Scan, Section, app_update, wrap_step,
+};
 use crate::repos::{self, Leave, Selection};
 use crate::settings_rows::{self, SettingsRow};
 use crate::theme::Appearance;
@@ -619,6 +621,11 @@ fn on_repo(model: &mut Model, report: RepoReport) {
 fn on_job(model: &mut Model, job: JobUpdate) {
     if let Some(bulk) = &mut model.bulk {
         bulk.job_changed(&job, model.now);
+    }
+    if job.state == JobState::Succeeded
+        && let Some(version) = app_update(&job.target)
+    {
+        model.installed = Some(version.clone());
     }
     if job.state.is_finished() {
         model.jobs.remove(&job.id);

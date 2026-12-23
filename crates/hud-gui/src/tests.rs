@@ -14,7 +14,7 @@ use hud_application::settings::{InitialSetup, Settings, SettingsChange, ThemePre
 use hud_application::usecases::updates::{JobId, JobState, JobUpdate};
 use hud_application::usecases::workspaces::RepoState;
 use hud_application::{AppEvent, Command, SettingsCommand, UpdateCommand, WorkspaceCommand};
-use hud_domain::update::InstallTarget;
+use hud_domain::update::{InstallTarget, PackageName};
 use jiff::Timestamp;
 use tokio::sync::mpsc;
 
@@ -204,6 +204,25 @@ fn quitting_asks_while_installations_run_and_can_wait_for_them() {
     report(&mut model, event);
     let effects = update(&mut model, Msg::App(Box::new(AppEvent::JobsFinished)));
     assert_eq!(effects, vec![Effect::Quit]);
+}
+
+#[test]
+fn only_an_upgrade_of_the_app_itself_asks_for_a_restart() {
+    let mut model = in_section(Section::Updates);
+    let event = job(&model, 1, "wget", JobState::Succeeded);
+    report(&mut model, event.clone());
+    assert_eq!(model.installed, None);
+
+    let AppEvent::Job(mut upgrade) = event else {
+        panic!("expected a job");
+    };
+    let InstallTarget::Package(package) = &mut upgrade.target else {
+        panic!("expected a package");
+    };
+    package.name = PackageName::try_from("nimble-123/tap/hud-app".to_owned()).expect("BUG: name");
+    let latest = package.latest.clone();
+    report(&mut model, AppEvent::Job(upgrade));
+    assert_eq!(model.installed, Some(latest));
 }
 
 #[test]
