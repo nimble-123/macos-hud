@@ -127,6 +127,14 @@ async fn update_all_downloads_everything_before_it_installs() {
             "{} never showed as installing",
             package.name
         );
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.index == index
+                    && matches!(step.phase, InstallPhase::Finished(Ok(_)))),
+            "{} was not reported as finished before the end of the run",
+            package.name
+        );
     }
     assert!(
         steps.iter().any(|step| matches!(
