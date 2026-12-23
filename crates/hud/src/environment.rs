@@ -16,9 +16,7 @@ const THEME_QUERY_TIMEOUT: Duration = Duration::from_millis(100);
 /// terminal's reply from stdin.
 pub fn system() -> System {
     let system = System {
-        language: sys_locale::get_locale()
-            .map(|locale| Language::from_locale(&locale))
-            .unwrap_or_default(),
+        language: sys_locale::get_locale().map_or_default(|locale| Language::from_locale(&locale)),
         appearance: detect_appearance(),
     };
     tracing::info!(?system, "detected system settings");

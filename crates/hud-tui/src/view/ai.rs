@@ -127,9 +127,8 @@ pub(super) fn period_bar<'a>(model: &Model) -> Line<'a> {
 
 fn source_heading<'a>(model: &Model, source: &SourceState) -> Line<'a> {
     let theme = &model.theme;
-    let icon = source_glyph(model.settings.icons, Source::Ai)
-        .map(|glyph| format!("{glyph} "))
-        .unwrap_or_default();
+    let icon =
+        source_glyph(model.settings.icons, Source::Ai).map_or_default(|glyph| format!("{glyph} "));
     let name = match source.provider {
         Provider::Claude => "ai-claude",
         Provider::Codex => "ai-codex",

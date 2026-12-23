@@ -59,9 +59,9 @@
     <p class="eyebrow">Abhängigkeitsgraph · hud</p>
     <h1>Crate-Schichten</h1>
     <div class="diagram-container">
-      <svg viewBox="0 0 960 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="layers-title layers-desc">
+      <svg viewBox="0 0 960 688" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="layers-title layers-desc">
         <title id="layers-title">Crate-Schichten</title>
-        <desc id="layers-desc">Abhängigkeitsgraph der fünf Crates: hud hängt von hud-tui, hud-infrastructure und hud-application ab, beide Außenschichten hängen von hud-application und hud-domain ab, alle Abhängigkeiten zeigen nach innen und hud-tui darf hud-infrastructure nicht kennen.</desc>
+        <desc id="layers-desc">Abhängigkeitsgraph der acht Crates: Das Binary hud hängt von hud-tui und hud-runtime ab, das Binary hud-app von hud-gui und hud-runtime. hud-runtime hängt von hud-infrastructure ab, diese von hud-application, diese von hud-domain. hud-tui und hud-gui hängen von hud-application ab und dürfen hud-infrastructure nicht kennen.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#47505c"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b02a8a"/></marker>
@@ -69,68 +69,78 @@
           <marker id="arrow-warn" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b42f25"/></marker>
         </defs>
         <rect width="100%" height="100%" fill="#f2f3f1"/>
-<path d="M 400,76 H 264 Q 256,76 256,84 V 176" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path d="M 560,76 H 696 Q 704,76 704,84 V 176" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path d="M 480,112 V 296" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path d="M 256,232 V 308 Q 256,316 264,316 H 400" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path d="M 216,232 V 436 Q 216,444 224,444 H 400" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path d="M 704,232 V 308 Q 704,316 696,316 H 560" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path d="M 744,232 V 436 Q 744,444 736,444 H 560" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<path d="M 480,352 V 416" fill="none" stroke="#b02a8a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
-<path d="M 336,204 H 472 a 8,8 0 0,1 16,0 H 624" fill="none" stroke="#b42f25" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow-warn)"/>
-<rect x="372.0" y="184" width="64" height="12" rx="2" fill="#f2f3f1"/>
-<text x="404" y="193" fill="#b42f25" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">✖ VERBOTEN</text>
-<rect x="400" y="56" width="160" height="56" rx="6" fill="#f2f3f1"/>
-<rect x="400" y="56" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
-<rect x="408" y="62" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
-<text x="422.0" y="71" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">BIN</text>
-<text x="480.0" y="86.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud</text>
-<text x="480.0" y="102.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Composition Root</text>
-<rect x="520" y="62" width="32" height="12" rx="2" fill="#f2f3f1" stroke="rgba(28,33,40,0.22)" stroke-width="0.8"/>
-<text x="536.0" y="71" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">0 in</text>
-<rect x="176" y="176" width="160" height="56" rx="6" fill="#f2f3f1"/>
-<rect x="176" y="176" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
-<rect x="184" y="182" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
-<text x="198.0" y="191" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
-<text x="256.0" y="206.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-tui</text>
-<text x="256.0" y="222.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Ratatui · Elm · i18n</text>
-<rect x="296" y="182" width="32" height="12" rx="2" fill="#f2f3f1" stroke="rgba(28,33,40,0.22)" stroke-width="0.8"/>
-<text x="312.0" y="191" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">1 in</text>
-<rect x="624" y="176" width="160" height="56" rx="6" fill="#f2f3f1"/>
-<rect x="624" y="176" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
-<rect x="632" y="182" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
-<text x="646.0" y="191" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
-<text x="704.0" y="206.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-infrastructure</text>
-<text x="704.0" y="222.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Adapter · Prozesse</text>
-<rect x="744" y="182" width="32" height="12" rx="2" fill="#f2f3f1" stroke="rgba(28,33,40,0.22)" stroke-width="0.8"/>
-<text x="760.0" y="191" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">1 in</text>
+<path d="M 280,96 V 128 Q 280,136 272,136 H 168 Q 160,136 160,144 V 176" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 360,96 V 128 Q 360,136 368,136 H 432 Q 440,136 440,144 V 176" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 600,96 V 128 Q 600,136 592,136 H 528 Q 520,136 520,144 V 176" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 680,96 V 128 Q 680,136 688,136 H 792 Q 800,136 800,144 V 176" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 480,232 V 296" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 480,352 V 416" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 128,232 V 436 Q 128,444 136,444 H 400" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 832,232 V 436 Q 832,444 824,444 H 560" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 480,472 V 536" fill="none" stroke="#b02a8a" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<path d="M 192,232 V 316 Q 192,324 200,324 H 400" fill="none" stroke="#b42f25" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow-warn)"/>
+<path d="M 768,232 V 316 Q 768,324 760,324 H 560" fill="none" stroke="#b42f25" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow-warn)"/>
+<rect x="264" y="304" width="64" height="12" rx="2" fill="#f2f3f1"/>
+<text x="296" y="313" fill="#b42f25" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">✖ VERBOTEN</text>
+<rect x="632" y="304" width="64" height="12" rx="2" fill="#f2f3f1"/>
+<text x="664" y="313" fill="#b42f25" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">✖ VERBOTEN</text>
+<rect x="240" y="40" width="160" height="56" rx="6" fill="#f2f3f1"/>
+<rect x="240" y="40" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
+<rect x="248" y="46" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
+<text x="262" y="55" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">BIN</text>
+<text x="320" y="70" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud</text>
+<text x="320" y="86" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Terminal · CLI</text>
+<rect x="560" y="40" width="160" height="56" rx="6" fill="#f2f3f1"/>
+<rect x="560" y="40" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
+<rect x="568" y="46" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
+<text x="582" y="55" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">BIN</text>
+<text x="640" y="70" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-app</text>
+<text x="640" y="86" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">macOS-App</text>
+<rect x="80" y="176" width="160" height="56" rx="6" fill="#f2f3f1"/>
+<rect x="80" y="176" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
+<rect x="88" y="182" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
+<text x="102" y="191" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="160" y="206" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-tui</text>
+<text x="160" y="222" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Ratatui · Elm · i18n</text>
+<rect x="400" y="176" width="160" height="56" rx="6" fill="#f2f3f1"/>
+<rect x="400" y="176" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
+<rect x="408" y="182" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
+<text x="422" y="191" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="480" y="206" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-runtime</text>
+<text x="480" y="222" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Composition Root</text>
+<rect x="720" y="176" width="160" height="56" rx="6" fill="#f2f3f1"/>
+<rect x="720" y="176" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
+<rect x="728" y="182" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
+<text x="742" y="191" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="800" y="206" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-gui</text>
+<text x="800" y="222" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">GPUI · Elm · i18n</text>
 <rect x="400" y="296" width="160" height="56" rx="6" fill="#f2f3f1"/>
 <rect x="400" y="296" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
 <rect x="408" y="302" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
-<text x="422.0" y="311" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
-<text x="480.0" y="326.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-application</text>
-<text x="480.0" y="342.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Use Cases · Ports</text>
-<rect x="520" y="302" width="32" height="12" rx="2" fill="#f2f3f1" stroke="rgba(28,33,40,0.22)" stroke-width="0.8"/>
-<text x="536.0" y="311" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">3 in</text>
+<text x="422" y="311" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="480" y="326" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-infrastructure</text>
+<text x="480" y="342" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Adapter · Prozesse</text>
 <rect x="400" y="416" width="160" height="56" rx="6" fill="#f2f3f1"/>
-<rect x="400" y="416" width="160" height="56" rx="6" fill="rgba(176,42,138,0.08)" stroke="#b02a8a" stroke-width="1"/>
-<rect x="408" y="422" width="28" height="12" rx="2" fill="transparent" stroke="rgba(176,42,138,0.5)" stroke-width="0.8"/>
-<text x="422.0" y="431" fill="#b02a8a" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
-<text x="480.0" y="446.0" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-domain</text>
-<text x="480.0" y="462.0" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Regeln · ohne I/O</text>
-<rect x="520" y="422" width="32" height="12" rx="2" fill="#f2f3f1" stroke="rgba(28,33,40,0.22)" stroke-width="0.8"/>
-<text x="536.0" y="431" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">3 in</text>
-<line x1="40" y1="504" x2="920" y2="504" stroke="rgba(28,33,40,0.1)" stroke-width="0.8"/>
-<text x="40" y="520" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGENDE</text>
-<rect x="40" y="536" width="14" height="10" rx="2" fill="rgba(176,42,138,0.08)" stroke="#b02a8a" stroke-width="1"/>
-<text x="60" y="544" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">Domain (Kern)</text>
-<line x1="149.88" y1="541" x2="177.88" y2="541" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
-<text x="185.88" y="544" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">hängt ab von</text>
-<line x1="271.0" y1="541" x2="299.0" y2="541" stroke="#b42f25" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow-warn)"/>
-<text x="307.0" y="544" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">verbotene Abhängigkeit</text>
-<rect x="439.72" y="535" width="28" height="12" rx="2" fill="#f2f3f1" stroke="rgba(28,33,40,0.22)" stroke-width="0.8"/>
-<text x="453.72" y="544" fill="#5a6470" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">n in</text>
-<text x="473.72" y="544" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">abhängige Crates</text>
+<rect x="400" y="416" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
+<rect x="408" y="422" width="28" height="12" rx="2" fill="transparent" stroke="rgba(28,33,40,0.4)" stroke-width="0.8"/>
+<text x="422" y="431" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="480" y="446" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-application</text>
+<text x="480" y="462" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Use Cases · Ports</text>
+<rect x="400" y="536" width="160" height="56" rx="6" fill="#f2f3f1"/>
+<rect x="400" y="536" width="160" height="56" rx="6" fill="rgba(176,42,138,0.08)" stroke="#b02a8a" stroke-width="1"/>
+<rect x="408" y="542" width="28" height="12" rx="2" fill="transparent" stroke="rgba(176,42,138,0.5)" stroke-width="0.8"/>
+<text x="422" y="551" fill="#b02a8a" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="480" y="566" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-domain</text>
+<text x="480" y="582" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Regeln · ohne I/O</text>
+<line x1="40" y1="624" x2="920" y2="624" stroke="rgba(28,33,40,0.1)" stroke-width="0.8"/>
+<text x="40" y="640" fill="#47505c" font-size="8" font-family="'IBM Plex Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGENDE</text>
+<rect x="40" y="656" width="14" height="10" rx="2" fill="rgba(176,42,138,0.08)" stroke="#b02a8a" stroke-width="1"/>
+<text x="60" y="664" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">Domain (Kern)</text>
+<line x1="150" y1="661" x2="178" y2="661" stroke="#47505c" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="186" y="664" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">hängt ab von</text>
+<line x1="271" y1="661" x2="299" y2="661" stroke="#b42f25" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow-warn)"/>
+<text x="307" y="664" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">verbotene Abhängigkeit</text>
+<text x="440" y="664" fill="#47505c" font-size="8.5" font-family="'Chakra Petch', system-ui, sans-serif">Direkte Abhängigkeiten auf weiter innen liegende Crates sind erlaubt und nicht gezeichnet.</text>
       </svg>
     </div>
   </div>

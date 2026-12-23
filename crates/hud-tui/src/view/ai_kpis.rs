@@ -461,8 +461,7 @@ fn title_case(text: &str) -> String {
     let mut chars = text.chars();
     chars
         .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
+        .map_or_default(|first| first.to_uppercase().chain(chars).collect())
 }
 
 fn projects<'a>(model: &Model, kpis: &PeriodKpis) -> Line<'a> {
@@ -493,8 +492,7 @@ fn family(model: &ModelId) -> String {
     let mut title = name.chars();
     let name = title
         .next()
-        .map(|first| first.to_uppercase().chain(title).collect::<String>())
-        .unwrap_or_default();
+        .map_or_default(|first| first.to_uppercase().chain(title).collect::<String>());
     // A date suffix has eight digits; version parts are short.
     let version: Vec<&str> = parts.filter(|part| part.len() < 4).collect();
     if version.is_empty() {

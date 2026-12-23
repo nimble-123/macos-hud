@@ -159,8 +159,7 @@ fn header<'a>(model: &Model, report: &SourceReport) -> Line<'a> {
         SourceId::Npm => source_glyph(model.settings.icons, Source::Npm),
         SourceId::Skills => source_glyph(model.settings.icons, Source::Skills),
     }
-    .map(|glyph| format!("{glyph} "))
-    .unwrap_or_default();
+    .map_or_default(|glyph| format!("{glyph} "));
     let mut spans = vec![Span::styled(
         format!("{icon}{}", t(language, source_name(report.source))),
         Style::new().fg(theme.ink).add_modifier(Modifier::BOLD),

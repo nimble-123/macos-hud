@@ -103,17 +103,13 @@ impl GitPort for FakeGit {
         repo: &RepoPath,
         since: Timestamp,
     ) -> Result<Vec<(CommitId, Timestamp)>, GitError> {
-        Ok(self
-            .commits
-            .get(repo)
-            .map(|commits| {
-                commits
-                    .iter()
-                    .filter(|(_, at)| *at >= since)
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default())
+        Ok(self.commits.get(repo).map_or_default(|commits| {
+            commits
+                .iter()
+                .filter(|(_, at)| *at >= since)
+                .cloned()
+                .collect()
+        }))
     }
 
     async fn fetch(&self, repo: &RepoPath) -> Result<(), GitError> {

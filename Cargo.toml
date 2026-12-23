@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.14.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.100"
 license = "LicenseRef-Proprietary"
 publish = false
 repository = "https://github.com/nimble-123/macos-hud"
@@ -14,12 +14,16 @@ repository = "https://github.com/nimble-123/macos-hud"
 hud-domain = { path = "crates/hud-domain" }
 hud-application = { path = "crates/hud-application" }
 hud-infrastructure = { path = "crates/hud-infrastructure" }
+hud-gui = { path = "crates/hud-gui" }
+hud-runtime = { path = "crates/hud-runtime" }
 hud-tui = { path = "crates/hud-tui" }
 
 anyhow = "1.0.104"
 fluent-templates = "0.15.1"
 crossterm = { version = "0.29.0", features = ["event-stream"] }
 futures = "0.3.34"
+gpui = { version = "0.3.0", default-features = false, features = ["font-kit"] }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit"] }
 http-body-util = "0.1.5"
 hyper = { version = "1.12.0", features = ["server", "http1"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }

@@ -18,7 +18,10 @@ brew install gitleaks uv
 ## Bauen und starten
 
 ```sh
-cargo run -p hud
+cargo run -p hud                             # TUI
+cargo run -p hud-app                         # macOS-App
+cargo run -p hud-gui --example preview       # App mit Beispieldaten, ändert nichts
+scripts/bundle-app.sh                        # target/hud.app
 ```
 
 Logs: `~/Library/Logs/hud/`. Ausführlicher mit `HUD_LOG=debug cargo run -p hud`.
@@ -27,7 +30,7 @@ Logs: `~/Library/Logs/hud/`. Ausführlicher mit `HUD_LOG=debug cargo run -p hud`
 
 1. Issue anlegen oder ein bestehendes wählen. Alles Geplante und Offene lebt in Issues, nicht in der Doku.
 2. Branch von `main`: `feat/<kurz>`, `fix/<kurz>`, `docs/<kurz>`.
-3. Von innen nach außen bauen: Domain-Typen und Regel-Tests → Port und Use Case → Adapter → TUI.
+3. Von innen nach außen bauen: Domain-Typen und Regel-Tests → Port und Use Case → Adapter → TUI und App.
 4. Qualitäts-Gates lokal ausführen (siehe unten).
 5. PR öffnen. Der Titel folgt Conventional Commits, z. B. `feat(git): auto fast-forward for clean repos`.
 6. Squash-Merge nach grüner CI.
@@ -93,4 +96,4 @@ scripts/gen-showcase.sh               # Showcase: echte Übersicht mit Beispield
 
 ## UI-Texte
 
-Jeder neue Text braucht einen Eintrag in `crates/hud-tui/locales/de/hud.ftl` und `crates/hud-tui/locales/en/hud.ftl`. Ein Test prüft, dass beide Dateien dieselben IDs haben.
+Jeder neue Text braucht einen Eintrag in `locales/de/hud.ftl` und `locales/en/hud.ftl` seiner Oberfläche (`crates/hud-tui` bzw. `crates/hud-gui`). Ein Test prüft, dass beide Dateien dieselben IDs haben.

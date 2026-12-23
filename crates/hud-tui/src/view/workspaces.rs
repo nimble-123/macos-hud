@@ -298,9 +298,8 @@ fn repo_line<'a>(
         Style::new().fg(theme.ink)
     };
     let marker = if selected { "▌" } else { " " };
-    let git_icon = source_glyph(model.settings.icons, Source::Git)
-        .map(|g| format!("{g} "))
-        .unwrap_or_default();
+    let git_icon =
+        source_glyph(model.settings.icons, Source::Git).map_or_default(|g| format!("{g} "));
 
     let (branch, counts) = match &report.status {
         Some(status) => (

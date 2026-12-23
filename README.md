@@ -10,7 +10,7 @@
 </h1>
 
 **A heads-up display for your developer machine.**<br>
-One terminal view for system load, Git workspaces, package updates and AI usage, which keeps clean repositories fast-forwarded on its own.
+One view, in the terminal or as a macOS app, for system load, Git workspaces, package updates and AI usage, which keeps clean repositories fast-forwarded on its own.
 
 [![CI](https://github.com/nimble-123/macos-hud/actions/workflows/ci.yml/badge.svg)](https://github.com/nimble-123/macos-hud/actions/workflows/ci.yml)
 [![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](#install)
@@ -72,6 +72,10 @@ The colours follow the crew-alerting code of glass cockpits. Every state also ha
 
 With a [Nerd Font](https://www.nerdfonts.com) such as Hack Nerd Font, set `icons = "nerd"` for Nerd Font status glyphs and Git, Homebrew, npm, Skills and AI source icons. Plain `ascii` is there for minimal terminals.
 
+### Window app
+
+The same features as a native macOS window, built with [GPUI](https://github.com/zed-industries/gpui): a sidebar with open notices and system load, details next to every list, folders picked with the system dialog, and light, dark and language following macOS. It shares the configuration, database and rules with the terminal version. Releases do not include it yet; [build it from source](#from-source).
+
 ## Safe by construction
 
 hud fast-forwards a repository only when all of these hold:
@@ -107,6 +111,12 @@ gh attestation verify hud-<version>-aarch64-apple-darwin.tar.gz --repo nimble-12
 git clone https://github.com/nimble-123/macos-hud.git
 cd macos-hud
 cargo install --locked --path crates/hud
+```
+
+For the window app, build `target/hud.app` and move it to your Applications folder:
+
+```bash
+scripts/bundle-app.sh
 ```
 
 Requirements: macOS, Rust via [rustup](https://rustup.rs) (the toolchain is pinned in `rust-toolchain.toml`), and the tools you want hud to watch: `git`, and optionally Homebrew, npm and Node for `npx skills`.
@@ -148,6 +158,8 @@ hud --reset-config --reset-data --yes
 | `?` | help for the current tab |
 | `q` | quit; while an installation runs, choose to wait (`Enter`) or cancel (`a`); `Esc` or `n` goes back, a second `q` quits at once |
 | `Ctrl-C` | quit, even from an input |
+
+In the window app, `⌘1` to `⌘6` open the sections, `⌘R` checks, `⌘F` searches and `⌘,` opens the settings; the single keys work the same, without the Vim ones, and `?` lists them all.
 
 With the mouse, click a tab, a period, a row or any action in the footer. A second click on the selected row acts like `Enter`, and the wheel moves the selection. Dialogs only answer to keys; a click closes the help. The setup screen is keyboard only.
 
@@ -202,14 +214,18 @@ hud reads usage fields from Claude Code session logs (`~/.claude/projects`, or `
 
 ## Architecture
 
-Five crates in four layers. Dependencies point inwards only, and the domain knows nothing about terminals, processes or files.
+Eight crates. Dependencies point inwards only, and the domain knows nothing about terminals, processes or files.
 
 ```
-hud                        binary, composition root
-├── hud-tui                Ratatui presentation, Elm architecture, i18n
-├── hud-infrastructure     adapters: git, brew, npm, skills, Claude, Codex, OTLP, SQLite, config, system
-└── hud-application        agents, use cases and ports
-    └── hud-domain         rules as pure functions, permits, value types
+hud                            binary of the terminal UI
+├── hud-tui                    Ratatui presentation, Elm architecture, i18n
+└── hud-runtime                composition root, shared by both binaries
+hud-app                        binary of the macOS app
+├── hud-gui                    GPUI presentation, same architecture, i18n
+└── hud-runtime
+    └── hud-infrastructure     adapters: git, brew, npm, skills, Claude, Codex, OTLP, SQLite, config, system
+        └── hud-application    agents, use cases and ports
+            └── hud-domain     rules as pure functions, permits, value types
 ```
 
 The full picture, including decisions and quality scenarios, is in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and the [decision records](docs/adr/).

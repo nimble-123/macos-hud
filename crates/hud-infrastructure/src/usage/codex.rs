@@ -183,8 +183,7 @@ fn decompress(mut compressed: &[u8]) -> std::io::Result<Vec<u8>> {
 fn session_from_name(path: &Path) -> String {
     let name = path
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let stem = name.split('.').next().unwrap_or_default();
     stem.rsplit_once('T')
         .and_then(|(_, rest)| rest.get(9..))
