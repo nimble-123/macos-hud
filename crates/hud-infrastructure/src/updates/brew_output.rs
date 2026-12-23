@@ -38,7 +38,9 @@ impl Package {
     fn is_summary(&self, line: &str) -> bool {
         let name = self.short_name();
         if self.kind == PackageKind::Cask {
-            line.strip_suffix(" was successfully upgraded.")
+            // Homebrew 7.0 ends the sentence with "!", its main branch with ".".
+            line.trim_end_matches(['.', '!'])
+                .strip_suffix(" was successfully upgraded")
                 .and_then(|rest| rest.split_whitespace().last())
                 .is_some_and(|upgraded| self.is_called(upgraded))
         } else {
@@ -589,25 +591,29 @@ mod tests {
 
     #[test]
     fn a_cask_ends_with_its_success_line() {
-        let mut brew = output();
-        brew.begin_run(PackageKind::Cask, &[2]);
-        let steps = brew.feed(
-            "==> Upgrading firefox\n  1.0 -> 1.1\n🍺  firefox was successfully upgraded.\n"
+        for end in [".", "!"] {
+            let mut brew = output();
+            brew.begin_run(PackageKind::Cask, &[2]);
+            let steps = brew.feed(
+                format!(
+                    "==> Upgrading firefox\n  1.0 -> 1.1\n🍺  firefox was successfully upgraded{end}\n"
+                )
                 .as_bytes(),
-        );
-        assert!(
-            matches!(
-                steps[..],
-                [
-                    (2, InstallPhase::Installing),
-                    (
-                        2,
-                        InstallPhase::Finished(Ok(InstallOutcome::Installed { .. }))
-                    )
-                ]
-            ),
-            "{steps:?}"
-        );
+            );
+            assert!(
+                matches!(
+                    steps[..],
+                    [
+                        (2, InstallPhase::Installing),
+                        (
+                            2,
+                            InstallPhase::Finished(Ok(InstallOutcome::Installed { .. }))
+                        )
+                    ]
+                ),
+                "{steps:?}"
+            );
+        }
     }
 
     #[test]
