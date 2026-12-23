@@ -132,7 +132,7 @@ Beide Oberflächen bieten die Funktionen aus Abschnitt 4 mit denselben Regeln un
 - Installationen, „Alles aktualisieren“, das Entfernen eines Workspaces und das Einschalten der Telemetrie laufen über einen Bestätigungsdialog; `Enter` bestätigt, `Esc` bricht ab
 - Workspace-Ordner werden über den Ordnerdialog von macOS gewählt
 - Laufende Arbeit und das Ergebnis manueller Aktionen stehen in einer Zeile am unteren Fensterrand, die nur dann sichtbar ist
-- Beenden während einer laufenden Installation fragt nach wie in der TUI, auch beim Schließen des Fensters
+- Beenden während einer laufenden Installation fragt nach wie in der TUI, auch beim Schließen des Fensters. Beendet macOS die App über das Dock oder beim Abmelden, bricht hud laufende Installationen ohne Rückfrage ab und wartet, bis die Werkzeuge gestoppt sind
 - Sprache und Theme folgen macOS und sind in den Einstellungen überschreibbar. Der Symbolsatz betrifft nur die TUI
 - Der Einrichtungsdialog hat zwei Schritte: Workspaces und KI-Quellen. Eine ungültige Config zeigt die App mit Fehlermeldung im Fenster
 

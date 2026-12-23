@@ -31,7 +31,7 @@ use hud_infrastructure::config::TomlSettings;
 use hud_infrastructure::discovery::FsDiscovery;
 use hud_infrastructure::git::GitCli;
 use hud_infrastructure::otlp::OtlpReceiver;
-use hud_infrastructure::process::{TERMINATE_GRACE, TokioProcessRunner};
+use hud_infrastructure::process::{TERMINATE_GRACE, TokioProcessRunner, login_variables};
 use hud_infrastructure::sqlite::SqliteStore;
 use hud_infrastructure::system::SysinfoProbe;
 use hud_infrastructure::updates::{brew::Brew, npm::NpmGlobal, skills::Skills};
@@ -92,6 +92,60 @@ pub fn home_dir() -> Result<PathBuf, RuntimeError> {
         .ok_or(RuntimeError::NoHome)
 }
 
+/// Where hud and the AI tools keep their files.
+#[derive(Debug, Clone)]
+pub struct Locations {
+    home: PathBuf,
+    /// `$XDG_CONFIG_HOME`
+    config_home: Option<PathBuf>,
+    /// `$CLAUDE_CONFIG_DIR`
+    claude: Option<PathBuf>,
+    /// `$CODEX_HOME`
+    codex: Option<PathBuf>,
+}
+
+impl Locations {
+    /// As the environment of this process says.
+    #[must_use]
+    pub fn from_process(home: PathBuf) -> Self {
+        let variable = |name| std::env::var_os(name).map(PathBuf::from);
+        Self {
+            home,
+            config_home: variable("XDG_CONFIG_HOME"),
+            claude: variable("CLAUDE_CONFIG_DIR"),
+            codex: variable("CODEX_HOME"),
+        }
+    }
+}
+
+/// Reads what the shell profile sets, for a process that no shell started:
+/// macOS gives an app from the Finder neither `PATH` nor the directories.
+///
+/// Takes as long as the user's login shell needs, at most three seconds. Must
+/// be called inside a Tokio runtime.
+pub async fn login_environment(home: PathBuf) -> (Locations, Prepared) {
+    let inherited = std::env::var_os("PATH").unwrap_or_default();
+    let [path, config_home, claude, codex] = login_variables(
+        &TokioProcessRunner::new(inherited.clone()),
+        &login_shell(),
+        ["PATH", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"],
+    )
+    .await;
+    let process = Locations::from_process(home);
+    let locations = Locations {
+        home: process.home,
+        config_home: process.config_home.or(config_home.map(PathBuf::from)),
+        claude: process.claude.or(claude.map(PathBuf::from)),
+        codex: process.codex.or(codex.map(PathBuf::from)),
+    };
+    let runner = TokioProcessRunner::new(path.unwrap_or(inherited));
+    (locations, Prepared::with_runner(runner))
+}
+
+fn login_shell() -> String {
+    std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned())
+}
+
 /// Starts every agent; `HOME` decides where database and logs are.
 ///
 /// Must be called inside a Tokio runtime.
@@ -99,9 +153,10 @@ pub async fn start(
     preferences: Settings,
     config: TomlSettings,
     prepared: Prepared,
+    locations: &Locations,
 ) -> Result<Background, RuntimeError> {
     let telemetry = bind_telemetry(&preferences).await;
-    start_background(preferences, config, prepared, telemetry)
+    start_background(preferences, config, prepared, locations, telemetry)
 }
 
 /// The runner for external tools, resolving the login `PATH` in the background.
@@ -117,20 +172,26 @@ impl Prepared {
     /// Must be called inside a Tokio runtime.
     #[must_use]
     pub fn new() -> Self {
-        // One token stops everything at quit: agents and the tools they run.
-        let cancel = CancellationToken::new();
-        let runner = TokioProcessRunner::with_login_path(
-            std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned()),
+        let prepared = Self::with_runner(TokioProcessRunner::with_login_path(
+            login_shell(),
             std::env::var_os("PATH").unwrap_or_default(),
-        )
-        .with_cancel(cancel.clone(), TERMINATE_GRACE);
+        ));
         tokio::spawn({
-            let runner = runner.clone();
+            let runner = prepared.runner.clone();
             async move {
                 let _ = runner.path().await;
             }
         });
-        Self { runner, cancel }
+        prepared
+    }
+
+    fn with_runner(runner: TokioProcessRunner) -> Self {
+        // One token stops everything at quit: agents and the tools they run.
+        let cancel = CancellationToken::new();
+        Self {
+            runner: runner.with_cancel(cancel.clone(), TERMINATE_GRACE),
+            cancel,
+        }
     }
 }
 
@@ -178,6 +239,7 @@ fn start_background(
     preferences: Settings,
     config: TomlSettings,
     prepared: Prepared,
+    locations: &Locations,
     telemetry: (ReceiverState, Option<OtlpReceiver>),
 ) -> Result<Background, RuntimeError> {
     let Prepared { runner, cancel } = prepared;
@@ -191,7 +253,7 @@ fn start_background(
     // Tool paths and the enabled update sources are read once; changing them
     // needs a restart. AI sources follow the settings while hud runs.
     let sources = update_sources(&preferences, &runner);
-    let usage_sources = usage_sources();
+    let usage_sources = usage_sources(locations);
     let telemetry_port = preferences.telemetry.port;
     let (current, watched) = watch::channel(preferences);
     let workspaces = WorkspaceAgent::new(
@@ -230,7 +292,10 @@ fn start_background(
     let (receiver_state, receiver) = telemetry;
     tracing::info!(?receiver_state, "telemetry receiver");
     let setup = TelemetrySetupAgent::new(
-        ClaudeSettingsFile::new(claude_settings_path()?),
+        ClaudeSettingsFile::new(ClaudeSettingsFile::default_path(
+            &locations.home,
+            locations.claude.as_deref(),
+        )),
         receiver_state,
         telemetry_port,
     );
@@ -318,25 +383,21 @@ async fn bind_telemetry(preferences: &Settings) -> (ReceiverState, Option<OtlpRe
 }
 
 /// Every AI usage source; the agent reads those the settings switch on.
-fn usage_sources() -> Vec<Arc<dyn UsageSource>> {
-    let Some(home) = std::env::var_os("HOME") else {
-        return Vec::new();
-    };
-    let home = Path::new(&home);
-    let config_dir = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
+fn usage_sources(locations: &Locations) -> Vec<Arc<dyn UsageSource>> {
     vec![
-        Arc::new(ClaudeLogs::new(ClaudeLogs::default_root(
-            home,
-            config_dir.as_deref(),
-        ))),
-        Arc::new(CodexLogs::new(codex_roots(home))),
+        Arc::new(ClaudeLogs::new(claude_root(locations))),
+        Arc::new(CodexLogs::new(codex_roots(locations))),
     ]
 }
 
+/// Where Claude Code keeps its sessions, honouring `$CLAUDE_CONFIG_DIR`.
+fn claude_root(locations: &Locations) -> PathBuf {
+    ClaudeLogs::default_root(&locations.home, locations.claude.as_deref())
+}
+
 /// Where Codex keeps its sessions, honouring `$CODEX_HOME`.
-fn codex_roots(home: &Path) -> Vec<PathBuf> {
-    let codex_home = std::env::var_os("CODEX_HOME").map(PathBuf::from);
-    CodexLogs::default_roots(home, codex_home.as_deref())
+fn codex_roots(locations: &Locations) -> Vec<PathBuf> {
+    CodexLogs::default_roots(&locations.home, locations.codex.as_deref())
 }
 
 /// Update sources in display order; Skills only when enabled in the config.
@@ -377,24 +438,23 @@ fn update_sources(
 
 /// Whether Codex has written logs here; the setup offers it switched on only then.
 #[must_use]
-pub fn codex_used(home: &Path) -> bool {
-    codex_roots(home).iter().any(|root| root.is_dir())
+pub fn codex_used(locations: &Locations) -> bool {
+    codex_roots(locations).iter().any(|root| root.is_dir())
 }
 
 /// Whether Claude Code has written logs here.
 #[must_use]
-pub fn claude_used(home: &Path) -> bool {
-    let config_dir = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
-    ClaudeLogs::default_root(home, config_dir.as_deref()).is_dir()
+pub fn claude_used(locations: &Locations) -> bool {
+    claude_root(locations).is_dir()
 }
 
 /// The config file, honouring `$XDG_CONFIG_HOME`.
 #[must_use]
-pub fn config_store(home: &Path) -> TomlSettings {
-    let xdg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+pub fn config_store(locations: &Locations) -> TomlSettings {
+    let home = &locations.home;
     TomlSettings::new(
-        TomlSettings::default_path(home, xdg.as_deref()),
-        home.to_path_buf(),
+        TomlSettings::default_path(home, locations.config_home.as_deref()),
+        home.clone(),
     )
 }
 
@@ -430,16 +490,6 @@ pub async fn load_settings(store: &TomlSettings) -> Result<Settings, RuntimeErro
         "loaded settings"
     );
     Ok(settings)
-}
-
-/// Claude Code's user settings, respecting `CLAUDE_CONFIG_DIR`.
-fn claude_settings_path() -> Result<PathBuf, RuntimeError> {
-    let home = home_dir()?;
-    let config_dir = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
-    Ok(ClaudeSettingsFile::default_path(
-        &home,
-        config_dir.as_deref(),
-    ))
 }
 
 /// `~/Library/Application Support/hud/hud.db`.

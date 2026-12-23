@@ -350,9 +350,9 @@ Die App folgt demselben Muster wie die TUI: ein `Model`, ein reines `update` und
 | `view` | Ansichten je Bereich, `shell` (Seitenleiste, Fußzeile), `dialogs`, `setup`, gemeinsame Bausteine in `widgets`; Listen mit vielen Zeilen zeichnen nur den sichtbaren Teil |
 | `assets` | eingebettete Schriften (Chakra Petch, IBM Plex Sans und Mono) und SVG-Symbole |
 
-**Threads:** GPUI belegt den Haupt-Thread. `hud-app` startet daneben eine Tokio-Runtime; jede Methode von `Host` läuft dort als Task. Befehle gehen gebündelt über einen begrenzten Kanal (64) an einen Task, der sie über den `Router` verteilt, damit das Fenster nie auf einen Agent wartet. Ereignisse liest ein GPUI-Task aus dem Kanal der Agents und wendet alle bereits wartenden in einem Durchgang an.
+**Threads:** GPUI belegt den Haupt-Thread. `hud-app` startet daneben eine Tokio-Runtime; jede Methode von `Host` läuft dort als Task. Befehle gehen gebündelt über einen begrenzten Kanal (64) an einen Task, der sie über den `Router` verteilt, damit das Fenster nie auf einen Agent wartet; was in den Kanal nicht passt, wartet im Fenster und geht nicht verloren. Ereignisse liest ein GPUI-Task aus dem Kanal der Agents und wendet alle bereits wartenden in einem Durchgang an.
 
-**Beenden:** wie in Abschnitt 6.6. Das Fenster bleibt mit dem Hinweis „wird beendet“ offen, bis `Agents::shutdown` fertig ist, und nimmt bis dahin weiter Ereignisse an.
+**Beenden:** wie in Abschnitt 6.6. Das Fenster bleibt mit dem Hinweis „wird beendet“ offen, bis `Agents::shutdown` fertig ist, und nimmt bis dahin weiter Ereignisse an. Beendet macOS die App selbst (Dock-Menü, Abmelden), gibt es keine Rückfrage: `on_app_quit` hält das Ende an, bis `Agents::shutdown` laufende Werkzeuge gestoppt hat.
 
 Die Vorschau `cargo run -p hud-gui --example preview -- [de|en] [setup|failed|scan|calm]` zeigt das echte Fenster mit erfundenen Daten, ohne etwas zu lesen oder zu ändern.
 
@@ -376,7 +376,7 @@ Der Ablauf gilt für die TUI; die macOS-App weicht in den am Ende genannten Punk
 8. Composition Root: SQLite öffnen, Migrationen ausführen, `action_log`-Einträge älter als 90 Tage löschen; Adapter bauen und die Agents als Tasks starten.
 9. Ereignisschleife; vorher meldet das Binary einmal die Terminalgröße (`Msg::Resize`). Der `WorkspaceAgent` meldet zuerst den `ScanCache`, dann einen lokalen Scan, dann den Git-Kalender und startet direkt danach den ersten Sync mit Fetch.
 
-Die macOS-App (`crates/hud-app`) hat keine Kommandozeile. Schritte 1 bis 3, 7 und 8 laufen über dieselben Funktionen von `hud-runtime`. Eine ungültige Config oder ein Fehler beim Start der Agents erscheint im Fenster. Sprache und Erscheinungsbild liefert macOS, die Einrichtung fragt nicht nach dem Symbolsatz.
+Die macOS-App (`crates/hud-app`) hat keine Kommandozeile. Schritte 1 bis 3, 7 und 8 laufen über dieselben Funktionen von `hud-runtime`. Eine ungültige Config oder ein Fehler beim Start der Agents erscheint im Fenster. Sprache und Erscheinungsbild liefert macOS, die Einrichtung fragt nicht nach dem Symbolsatz und lässt `icons` in der Config unverändert. macOS startet Apps ohne die Umgebung der Shell: `login_environment` liest deshalb vor dem Öffnen des Fensters mit einem Aufruf der Login-Shell `PATH`, `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR` und `CODEX_HOME`; Werte aus der Umgebung des Prozesses haben bei den drei Verzeichnissen Vorrang. Ohne beschreibbaren Log-Ordner läuft die App ohne Log weiter.
 
 ### 6.2 Automatischer Fast-Forward
 
@@ -478,7 +478,7 @@ Ist `[ai.telemetry]` aktiv (Standard), öffnet das Binary beim Start den `OtlpRe
 | Logs | `~/Library/Logs/hud/hud.log.YYYY-MM-DD` (TUI) und `hud-app.log.YYYY-MM-DD` (App), je 7 Tage aufbewahrt |
 | Gelesen | `~/.claude/projects/**/*.jsonl` (bzw. `$CLAUDE_CONFIG_DIR/projects`), `~/.codex/{sessions,archived_sessions}/**/*.jsonl[.zst]` (bzw. `$CODEX_HOME`), `~/.claude/settings.json`, Workspace-Ordner |
 | Geschrieben (nach Bestätigung) | Block `env` in `~/.claude/settings.json` |
-| Aufgerufen | `git`, `brew`, `npm`, `npx` aus dem PATH der Login-Shell oder aus `[tools]` (`npx` neben dem konfigurierten `npm`); einmalig `$SHELL` (Standard `/bin/zsh`) zum Auslesen des PATH |
+| Aufgerufen | `git`, `brew`, `npm`, `npx` aus dem PATH der Login-Shell oder aus `[tools]` (`npx` neben dem konfigurierten `npm`); einmalig `$SHELL` (Standard `/bin/zsh`) zum Auslesen des PATH, in der App auch der Verzeichnisse aus Abschnitt 6.1 |
 | Lauscht | `127.0.0.1:4318` (OTLP/HTTP+JSON, nur solange hud läuft; Port über `[ai.telemetry]`) |
 
 Pfade werden aus `$HOME`, `XDG_CONFIG_HOME` (nur wenn absolut), `CLAUDE_CONFIG_DIR`, `CODEX_HOME` und `SHELL` gebildet; ein zusätzliches Crate für Pfade ist nicht nötig.
@@ -714,7 +714,7 @@ Die Summen der KI-Nutzung je Zeitraum (Sessions, Token, Kosten, Telemetrie) sind
 - Keine ausgehenden Verbindungen, keine Telemetrie von hud selbst.
 - Der OTLP-Empfänger (ADR 0011) lauscht nur auf `127.0.0.1`, nimmt nur `POST /v1/metrics` mit `application/json` ohne Kompression an (höchstens 4 MiB) und behält je Datenpunkt nur Metrikname, Wert, Zeit, `session.id`, `model` und `type`; `user.email`, Konto- und Organisations-IDs werden beim Parsen verworfen. `/v1/logs` und `/v1/traces` werden angenommen und nicht ausgewertet. Antworten: 405 für andere Methoden, 415 für falschen Typ oder Kompression, 404 für andere Pfade, 413 über 4 MiB, 400 für ungültiges JSON, 503 wenn der Kanal zum `TelemetryAgent` geschlossen ist.
 - Einschalten in Claude Code (`ClaudeSettingsFile`): hud schreibt nur nach Bestätigung im Dialog und nur die metrik-spezifischen Variablen `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://127.0.0.1:<port>/v1/metrics`; nie `OTEL_LOG_*`. hud ergänzt nur fehlende Einträge und ersetzt nie vorhandene Werte. `OTEL_METRICS_EXPORTER` mit mehreren Exportern einschließlich `otlp` ist erlaubt. Ein vorhandenes allgemeines `OTEL_EXPORTER_OTLP_ENDPOINT`, eine Temporality-Präferenz außer `delta` oder sonst abweichende Werte gelten als Konflikt: hud schreibt dann nichts. Die Datei wird vor dem Schreiben neu gelesen, alle anderen Schlüssel behalten Wert und Reihenfolge (`serde_json` mit `preserve_order`), geschrieben wird atomar mit den alten Dateirechten; ungültiges JSON wird nie überschrieben.
-- Fremdwerkzeuge laufen ohne Shell-Interpolation (Argumente als Liste, nie als String an `sh -c`; einzige Ausnahme: das einmalige Auslesen des Login-PATH).
+- Fremdwerkzeuge laufen ohne Shell-Interpolation (Argumente als Liste, nie als String an `sh -c`; einzige Ausnahme: das einmalige Auslesen der Umgebung aus der Login-Shell mit einem festen Skript ohne eingesetzte Werte).
 - `npx skills` läuft mit gepinnter Version, damit kein ungeprüfter neuer Code ausgeführt wird, und mit abgeschalteter Telemetrie (`DISABLE_TELEMETRY`, `DO_NOT_TRACK`).
 - Die Skills-CLI kennt keinen reinen Prüfmodus: `update` vergleicht den Hash aus `~/.agents/.skill-lock.json` mit dem aktuellen Git-Stand der Quelle und installiert sofort.
 - Gelesene KI-Logs: nur Nutzungsfelder werden geparst und gespeichert.

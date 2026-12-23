@@ -2,6 +2,7 @@
 //! a test window.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -336,6 +337,8 @@ struct FakeHost {
     /// Keeps the channel of the agents open.
     events: Arc<Mutex<Option<mpsc::Sender<AppEvent>>>>,
     refuses: bool,
+    /// The agents were stopped.
+    stopped: Arc<AtomicBool>,
 }
 
 impl Host for FakeHost {
@@ -358,7 +361,10 @@ impl Host for FakeHost {
         let connection = Connection {
             commands,
             events: received,
-            shutdown: async {}.boxed(),
+            shutdown: {
+                let stopped = Arc::clone(&self.stopped);
+                async move { stopped.store(true, Ordering::SeqCst) }.boxed()
+            },
         };
         async { Ok(connection) }.boxed()
     }
@@ -444,6 +450,56 @@ async fn a_shortcut_opens_a_section_and_requests_reach_the_agents(cx: &mut TestA
         ),
         "{sent:?}"
     );
+}
+
+#[gpui::test]
+async fn requests_wait_while_the_agents_are_busy(cx: &mut TestAppContext) {
+    let host = FakeHost::default();
+    let requests = Arc::clone(&host.requests);
+    let (_, mut cx) = window(host, ready(), Language::En, cx).await;
+    let mut requests = requests
+        .lock()
+        .expect("BUG: not poisoned")
+        .take()
+        .expect("BUG: agents were started");
+    while requests.try_recv().is_ok() {}
+    // Every look at the log asks for its entries; the channel holds 16.
+    for _ in 0..40 {
+        cx.simulate_keystrokes("cmd-5 cmd-1");
+    }
+    let mut batches = 0;
+    loop {
+        cx.run_until_parked();
+        if requests.try_recv().is_err() {
+            break;
+        }
+        batches += 1;
+    }
+    assert_eq!(batches, 40);
+}
+
+#[gpui::test]
+async fn menu_items_work_without_an_active_window(cx: &mut TestAppContext) {
+    let (handle, mut cx) = window(FakeHost::default(), ready(), Language::En, cx).await;
+    cx.deactivate_window();
+    cx.update(|_, cx| cx.dispatch_action(&menu::ShowUpdates));
+    cx.run_until_parked();
+    let section = handle
+        .update(&mut cx, |window, _, _| {
+            window.model().map(|model| model.section)
+        })
+        .expect("BUG: window is open");
+    assert_eq!(section, Some(Section::Updates));
+}
+
+#[gpui::test]
+async fn quitting_from_outside_stops_the_agents(cx: &mut TestAppContext) {
+    let host = FakeHost::default();
+    let stopped = Arc::clone(&host.stopped);
+    let _window = window(host, ready(), Language::En, cx).await;
+    assert!(!stopped.load(Ordering::SeqCst));
+    cx.update(gpui::App::shutdown);
+    assert!(stopped.load(Ordering::SeqCst));
 }
 
 #[gpui::test]

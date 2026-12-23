@@ -425,31 +425,51 @@ fn tail(bytes: &[u8]) -> String {
     text.trim_start_matches('\u{fffd}').to_owned()
 }
 
-const PATH_START: &str = "__HUD_PATH_START__";
-const PATH_END: &str = "__HUD_PATH_END__";
+const VALUES_START: &str = "__HUD_VALUES_START__";
+const VALUES_END: &str = "__HUD_VALUES_END__";
 /// Interactive login shells can be slow to start (version managers, prompts).
 const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// PATH as an interactive login shell sees it, so tools from version managers
 /// such as nvm are found. Falls back to `fallback` if the shell fails.
-///
-/// The value is framed by markers because interactive shells may print
-/// greetings or prompt fragments to stdout.
 pub async fn login_path(runner: &impl ProcessRunner, shell: &str, fallback: OsString) -> OsString {
-    let script = format!(r#"printf '%s%s%s' '{PATH_START}' "$PATH" '{PATH_END}'"#);
+    let [path] = login_variables(runner, shell, ["PATH"]).await;
+    path.unwrap_or(fallback)
+}
+
+/// Environment variables as an interactive login shell sees them; `None` for
+/// each one that is unset or empty, and for all of them if the shell fails.
+///
+/// The values are framed by markers because interactive shells may print
+/// greetings or prompt fragments to stdout.
+pub async fn login_variables<const N: usize>(
+    runner: &impl ProcessRunner,
+    shell: &str,
+    names: [&'static str; N],
+) -> [Option<OsString>; N] {
+    let values = names.map(|name| format!(r#""${name}""#)).join(" ");
+    let script = format!(
+        r"printf '%s' '{VALUES_START}'; printf '%s\n' {values}; printf '%s' '{VALUES_END}'"
+    );
     let spec = ProcessSpec::new(shell, &login_shell_args(&script), LOGIN_SHELL_TIMEOUT);
     let output = match runner.run(spec).await {
         Ok(output) => output,
         Err(error) => {
-            tracing::warn!(%error, "login shell failed, using inherited PATH");
-            return fallback;
+            tracing::warn!(%error, "login shell failed, using inherited environment");
+            return names.map(|_| None);
         }
     };
-    let Some(path) = extract_path(&output.stdout) else {
-        tracing::warn!("login shell printed no PATH, using inherited PATH");
-        return fallback;
+    let Some(values) = extract_values(&output.stdout) else {
+        tracing::warn!("login shell printed no values, using inherited environment");
+        return names.map(|_| None);
     };
-    OsString::from(path)
+    let mut lines = values.lines();
+    names.map(|_| {
+        lines
+            .next()
+            .filter(|value| !value.is_empty())
+            .map(OsString::from)
+    })
 }
 
 /// `-i` loads interactive start-up files such as `.zshrc`, where version
@@ -460,11 +480,10 @@ fn login_shell_args(script: &str) -> [&str; 5] {
     ["-l", "-i", "+m", "-c", script]
 }
 
-fn extract_path(stdout: &str) -> Option<&str> {
-    let start = stdout.find(PATH_START)? + PATH_START.len();
-    let end = start + stdout[start..].find(PATH_END)?;
-    let path = &stdout[start..end];
-    (!path.is_empty()).then_some(path)
+fn extract_values(stdout: &str) -> Option<&str> {
+    let start = stdout.find(VALUES_START)? + VALUES_START.len();
+    let end = start + stdout[start..].find(VALUES_END)?;
+    Some(&stdout[start..end])
 }
 
 #[cfg(test)]
@@ -472,9 +491,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extract_path_ignores_shell_noise() {
-        let stdout = "Welcome!\n__HUD_PATH_START__/opt/homebrew/bin:/usr/bin__HUD_PATH_END__";
-        assert_eq!(extract_path(stdout), Some("/opt/homebrew/bin:/usr/bin"));
+    fn extract_values_ignores_shell_noise() {
+        let stdout = "Welcome!\n__HUD_VALUES_START__/opt/homebrew/bin:/usr/bin__HUD_VALUES_END__";
+        assert_eq!(extract_values(stdout), Some("/opt/homebrew/bin:/usr/bin"));
+    }
+
+    #[tokio::test]
+    async fn login_variables_come_in_order_with_unset_ones_empty() {
+        let dir = tempfile::tempdir().expect("BUG");
+        let shell = dir.path().join("fake-shell");
+        // Runs the script it gets after `-l -i +m -c`, as a login shell would.
+        std::fs::write(
+            &shell,
+            "#!/bin/sh\necho Welcome\nHUD_TEST_A='/with space'\nHUD_TEST_C=/c\neval \"$5\"\n",
+        )
+        .expect("BUG");
+        std::fs::set_permissions(&shell, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .expect("BUG");
+        let values = login_variables(
+            &runner(),
+            &shell.display().to_string(),
+            ["HUD_TEST_A", "HUD_TEST_B", "HUD_TEST_C"],
+        )
+        .await;
+        assert_eq!(
+            values,
+            [Some("/with space".into()), None, Some("/c".into())]
+        );
     }
 
     #[test]
@@ -483,8 +526,8 @@ mod tests {
     }
 
     #[test]
-    fn extract_path_requires_both_markers() {
-        assert_eq!(extract_path("__HUD_PATH_START__/usr/bin"), None);
+    fn extract_values_requires_both_markers() {
+        assert_eq!(extract_values("__HUD_VALUES_START__/usr/bin"), None);
     }
 
     #[test]
@@ -665,7 +708,7 @@ mod tests {
         std::fs::write(
             &shell,
             format!(
-                "#!/bin/sh\necho call >> '{}'\nprintf '__HUD_PATH_START__/usr/bin:/bin__HUD_PATH_END__'\n",
+                "#!/bin/sh\necho call >> '{}'\nprintf '__HUD_VALUES_START__/usr/bin:/bin__HUD_VALUES_END__'\n",
                 counter.display()
             ),
         )

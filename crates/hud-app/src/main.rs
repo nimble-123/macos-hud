@@ -2,7 +2,7 @@
 //!
 //! GPUI owns the main thread; the agents run on a Tokio runtime next to it.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::Context;
 use futures::future::BoxFuture;
@@ -11,8 +11,8 @@ use hud_application::settings::{InitialSetup, Settings, SettingsStore};
 use hud_gui::{Assets, Connection, Host, Language, Launch, Start, open};
 use hud_infrastructure::config::TomlSettings;
 use hud_runtime::{
-    Background, Prepared, claude_used, codex_used, config_store, home_dir, init_logging,
-    load_settings, workspace_suggestions,
+    Background, Locations, Prepared, claude_used, codex_used, config_store, home_dir, init_logging,
+    load_settings, login_environment, workspace_suggestions,
 };
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
@@ -24,6 +24,9 @@ const PENDING_ACTIONS: usize = 64;
 struct Runtime {
     handle: Handle,
     config: TomlSettings,
+    locations: Locations,
+    /// Taken by the first start.
+    prepared: Mutex<Option<Prepared>>,
 }
 
 impl Runtime {
@@ -49,8 +52,15 @@ impl Host for Runtime {
     fn start(&self, settings: Settings) -> BoxFuture<'static, Result<Connection, String>> {
         let config = self.config.clone();
         let handle = self.handle.clone();
+        let locations = self.locations.clone();
+        let prepared = self
+            .prepared
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
         self.run(async move {
-            let background = hud_runtime::start(settings, config, Prepared::new())
+            let prepared = prepared.unwrap_or_default();
+            let background = hud_runtime::start(settings, config, prepared, &locations)
                 .await
                 .map_err(|e| describe(&e))?;
             Ok(connect(background, &handle))
@@ -104,17 +114,20 @@ fn system_language() -> Language {
 
 fn main() -> anyhow::Result<()> {
     let home = home_dir()?;
-    let _log_guard = init_logging(&home, "hud-app.log").context("failed to initialise logging")?;
+    // Without a terminal nobody would see why hud did not open, so it does
+    // without a log.
+    let _log_guard = init_logging(&home, "hud-app.log").ok();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting hud");
 
     let runtime = tokio::runtime::Runtime::new().context("failed to start the runtime")?;
-    let config = config_store(&home);
+    let (locations, prepared) = runtime.block_on(login_environment(home.clone()));
+    let config = config_store(&locations);
     // An app has no terminal to print to, so the window shows what is wrong.
     let start = match runtime.block_on(load_settings(&config)) {
         Ok(settings) if settings.needs_setup() => Start::Setup {
             suggestions: workspace_suggestions(&home),
-            claude_used: claude_used(&home),
-            codex_used: codex_used(&home),
+            claude_used: claude_used(&locations),
+            codex_used: codex_used(&locations),
         },
         Ok(settings) => Start::Ready(Box::new(settings)),
         Err(error) => Start::Failed(describe(&error)),
@@ -130,6 +143,8 @@ fn main() -> anyhow::Result<()> {
     let host = Arc::new(Runtime {
         handle: runtime.handle().clone(),
         config,
+        locations,
+        prepared: Mutex::new(Some(prepared)),
     });
     gpui_platform::application()
         .with_assets(Assets)

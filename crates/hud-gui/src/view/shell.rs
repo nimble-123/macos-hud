@@ -1,7 +1,7 @@
 //! Sidebar, footer and the frame around the open section.
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Div, FontWeight, Role, WindowControlArea, div, px};
+use gpui::{AnyElement, Div, FontWeight, Hsla, Role, WindowControlArea, div, px};
 use hud_application::usecases::updates::JobState;
 use hud_application::usecases::workspaces::RepoState;
 
@@ -19,6 +19,8 @@ pub(crate) const SIDEBAR: f32 = 240.;
 pub(crate) const RAIL: f32 = 72.;
 /// Window width below which the sidebar only shows icons.
 pub(crate) const NARROW: f32 = 960.;
+/// From here on a load value is shown in `caution`.
+const HIGH_LOAD: u8 = 90;
 /// Room for the window buttons of macOS.
 const TITLEBAR: f32 = 44.;
 
@@ -202,7 +204,6 @@ fn instruments(ui: &Ui<'_>) -> Div {
     let palette = ui.palette;
     let load = &ui.model.load;
     let latest = load.back();
-    let measuring = || ui.t("measuring");
     // Missing samples stay empty on the left, so the newest is always right.
     let history = |value: fn(&hud_application::ports::system::SystemSample) -> u8| {
         let missing = crate::model::LOAD_SAMPLES.saturating_sub(load.len());
@@ -223,7 +224,7 @@ fn instruments(ui: &Ui<'_>) -> Div {
             ui,
             "load-cpu",
             String::new(),
-            latest.map_or_else(measuring, |s| format!("{} %", s.cpu_percent)),
+            latest.map(|s| s.cpu_percent),
             &history(|s| s.cpu_percent),
         ))
         .child(gauge(
@@ -236,7 +237,7 @@ fn instruments(ui: &Ui<'_>) -> Div {
                     format::gigabytes(s.memory_total, ui.language)
                 )
             }),
-            latest.map_or_default(|s| format!("{} %", s.memory_percent())),
+            latest.map(hud_application::ports::system::SystemSample::memory_percent),
             &history(hud_application::ports::system::SystemSample::memory_percent),
         ))
         .child(
@@ -283,9 +284,18 @@ fn version(ui: &Ui<'_>) -> Div {
         )
 }
 
+/// `caution` for a high load, else `normal`.
+fn load_color(ui: &Ui<'_>, percent: Option<u8>, normal: Hsla) -> Hsla {
+    match percent {
+        Some(percent) if percent >= HIGH_LOAD => ui.palette.status(Status::Caution),
+        Some(_) | None => normal,
+    }
+}
+
 /// Name, value and the last two minutes of a load.
-fn gauge(ui: &Ui<'_>, label: &str, note: String, value: String, history: &[u64]) -> Div {
+fn gauge(ui: &Ui<'_>, label: &str, note: String, percent: Option<u8>, history: &[u64]) -> Div {
     let palette = ui.palette;
+    let value = percent.map_or_else(|| ui.t("measuring"), |percent| format!("{percent} %"));
     div()
         .flex()
         .flex_col()
@@ -304,7 +314,7 @@ fn gauge(ui: &Ui<'_>, label: &str, note: String, value: String, history: &[u64])
                         .font_family(DISPLAY)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_size(px(16.))
-                        .text_color(palette.ink)
+                        .text_color(load_color(ui, percent, palette.ink))
                         .child(value),
                 ),
         )
@@ -353,6 +363,7 @@ fn rail(ui: &Ui<'_>) -> Div {
             .flex_col()
             .items_center()
             .child(ui.t(label))
+            .text_color(load_color(ui, value, palette.muted))
             .children(value.map(|value| format!("{value} %")))
     };
     let latest = ui.model.load.back();

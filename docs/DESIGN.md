@@ -412,7 +412,7 @@ Titel und große Zahlen stehen in Chakra Petch, Text in IBM Plex Sans, Pfade, Ve
 | Element | Regel |
 |---|---|
 | Fenster | 1240 × 860 px beim Start, mindestens 720 × 560 px; die Einrichtung öffnet mit 760 × 620 px |
-| Seitenleiste | 240 px, oben Wortmarke, darunter die sechs Bereiche mit Statussymbol und Anzahl, unten CPU, Speicher und Prozesse. Unter 960 px Fensterbreite 72 px, nur Symbole |
+| Seitenleiste | 240 px, oben Wortmarke, darunter die sechs Bereiche mit Statussymbol und Anzahl, unten CPU, Speicher und Prozesse; ab 90 % in `caution`. Unter 960 px Fensterbreite 72 px, nur Symbole |
 | Inhalt | Titel, eine Zeile mit der Lage, rechts die Aktionen des Bereichs |
 | Details | rechts neben der Liste, im schmalen Fenster darunter |
 | Fußzeile | nur während Arbeit läuft oder ein Ergebnis zu melden ist |

@@ -131,7 +131,9 @@ const NEW_FILE_HEADER: &str = "\
 /// Adds setup choices to `existing` (or a new file), keeping comments and other keys.
 fn with_setup(existing: Option<&str>, setup: &InitialSetup, home: &Path) -> Result<String, String> {
     let mut document = document(existing)?;
-    document["icons"] = toml_edit::value(icons_value(setup.icons));
+    if let Some(icons) = setup.icons {
+        document["icons"] = toml_edit::value(icons_value(icons));
+    }
     set(
         &mut section(&mut document, "ai", "claude")["enabled"],
         setup.claude,
@@ -844,10 +846,18 @@ npm = "~/.nvm/versions/node/v24.12.0/bin/npm"
     fn setup(paths: &[&str], icons: IconPreference) -> InitialSetup {
         InitialSetup {
             workspaces: paths.iter().map(ToString::to_string).collect(),
-            icons,
+            icons: Some(icons),
             claude: true,
             codex: false,
         }
+    }
+
+    #[test]
+    fn a_setup_without_a_glyph_set_keeps_the_one_in_the_file() {
+        let mut choice = setup(&["~/workspace"], IconPreference::Unicode);
+        choice.icons = None;
+        let text = with_setup(Some("icons = \"nerd\"\n"), &choice, Path::new(HOME)).expect("BUG");
+        assert!(text.contains("icons = \"nerd\""), "{text}");
     }
 
     #[tokio::test]

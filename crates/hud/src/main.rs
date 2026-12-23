@@ -15,7 +15,7 @@ use hud_application::AppEvent;
 use hud_application::settings::{IconPreference, InitialSetup, Settings, SettingsStore};
 use hud_infrastructure::config::TomlSettings;
 use hud_runtime::{
-    Prepared, Router, codex_used, config_store, database_path, home_dir, init_logging,
+    Locations, Prepared, Router, codex_used, config_store, database_path, home_dir, init_logging,
     load_settings, workspace_suggestions,
 };
 use hud_tui::{
@@ -45,7 +45,8 @@ async fn main() -> anyhow::Result<std::process::ExitCode> {
     let _log_guard = init_logging(&home, "hud.log").context("failed to initialise logging")?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting hud");
 
-    let config = config_store(&home);
+    let locations = Locations::from_process(home.clone());
+    let config = config_store(&locations);
     // Invalid settings stop hud before the terminal is taken over, so the
     // error stays readable in the shell.
     let preferences = load_settings(&config).await?;
@@ -56,7 +57,7 @@ async fn main() -> anyhow::Result<std::process::ExitCode> {
     let settings = hud_tui::UiSettings::resolve(&preferences, system, environment::color_depth());
     let mut session = terminal::Session::enter().context("failed to prepare the terminal")?;
     let (preferences, settings) = if preferences.needs_setup() {
-        match ensure_setup(&mut session, &config, &home, settings).await {
+        match ensure_setup(&mut session, &config, &home, &locations, settings).await {
             Ok(Some(done)) => done,
             Ok(None) => {
                 drop(session);
@@ -73,7 +74,7 @@ async fn main() -> anyhow::Result<std::process::ExitCode> {
         (preferences, settings)
     };
 
-    let mut background = hud_runtime::start(preferences, config, prepared).await?;
+    let mut background = hud_runtime::start(preferences, config, prepared, &locations).await?;
     let result = run(
         session.terminal(),
         Model::new(settings)
@@ -95,8 +96,8 @@ async fn main() -> anyhow::Result<std::process::ExitCode> {
 /// Deletes the chosen files after confirmation; never starts the UI.
 fn run_reset(choice: cli::Reset) -> anyhow::Result<std::process::ExitCode> {
     use std::io::IsTerminal;
-    let home = home_dir()?;
-    let paths = reset::targets(choice, config_store(&home).path(), &database_path()?);
+    let config = config_store(&Locations::from_process(home_dir()?));
+    let paths = reset::targets(choice, config.path(), &database_path()?);
     if !choice.yes {
         // Without a terminal nobody can answer; deleting anyway would be a surprise.
         if !std::io::stdin().is_terminal() {
@@ -123,20 +124,21 @@ async fn ensure_setup(
     session: &mut terminal::Session,
     config: &TomlSettings,
     home: &Path,
+    locations: &Locations,
     mut settings: hud_tui::UiSettings,
 ) -> anyhow::Result<Option<(Settings, hud_tui::UiSettings)>> {
     // Codex is offered switched on only where it has been used.
-    let mut setup = SetupModel::new(settings, workspace_suggestions(home), codex_used(home));
+    let mut setup = SetupModel::new(settings, workspace_suggestions(home), codex_used(locations));
     let SetupOutcome::Done(choice) = run_setup(session.terminal(), &mut setup).await? else {
         return Ok(None);
     };
     let initial = InitialSetup {
         workspaces: choice.workspaces,
-        icons: match choice.icons {
+        icons: Some(match choice.icons {
             IconSet::Unicode => IconPreference::Unicode,
             IconSet::Nerd => IconPreference::Nerd,
             IconSet::Ascii => IconPreference::Ascii,
-        },
+        }),
         claude: choice.claude,
         codex: choice.codex,
     };

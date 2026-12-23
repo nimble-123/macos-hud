@@ -1,5 +1,6 @@
 //! The window: connects GPUI, the state and the agents.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -8,9 +9,9 @@ use std::time::{Duration, Instant};
 use futures::future::BoxFuture;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Bounds, Context, FocusHandle, KeyDownEvent, PathPromptOptions, ScrollStrategy,
-    Subscription, TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowBounds,
-    WindowOptions, div, point, px, size,
+    Action, AnyElement, AnyWindowHandle, App, Bounds, Context, FocusHandle, KeyDownEvent,
+    PathPromptOptions, ScrollStrategy, Subscription, TitlebarOptions, WeakEntity, Window,
+    WindowAppearance, WindowBounds, WindowOptions, div, point, px, size,
 };
 use hud_application::settings::{InitialSetup, Settings};
 use hud_application::{AppEvent, Command};
@@ -110,12 +111,14 @@ pub(crate) struct HudWindow {
     environment: Environment,
     screen: Screen,
     commands: Option<mpsc::Sender<Vec<Command>>>,
+    /// Requests the agents had no room for yet, oldest first.
+    waiting: VecDeque<Vec<Command>>,
     /// Taken when hud quits.
     shutdown: Option<BoxFuture<'static, ()>>,
     scrolls: Scrolls,
     focus: FocusHandle,
     menu_language: Language,
-    _appearance: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 /// Opens the window of hud and brings it to the front.
@@ -145,6 +148,35 @@ pub fn open(host: Arc<dyn Host>, launch: Launch, cx: &mut App) {
     cx.activate(true);
 }
 
+/// Without an active window, as when it is minimised, menu items reach only
+/// global listeners. These bring the window back and pass the item on.
+fn keep_menu_working(window: AnyWindowHandle, cx: &mut App) {
+    fn pass_on<A: Action>(window: AnyWindowHandle, cx: &mut App) {
+        cx.on_action(move |action: &A, cx| {
+            let action = action.boxed_clone();
+            cx.defer(move |cx| {
+                window
+                    .update(cx, |_, window, cx| {
+                        window.activate_window();
+                        window.dispatch_action(action, cx);
+                    })
+                    .ok();
+            });
+        });
+    }
+    pass_on::<Quit>(window, cx);
+    pass_on::<CloseWindow>(window, cx);
+    pass_on::<Refresh>(window, cx);
+    pass_on::<Find>(window, cx);
+    pass_on::<ShowKeys>(window, cx);
+    pass_on::<ShowOverview>(window, cx);
+    pass_on::<ShowWorkspaces>(window, cx);
+    pass_on::<ShowUpdates>(window, cx);
+    pass_on::<ShowAi>(window, cx);
+    pass_on::<ShowLog>(window, cx);
+    pass_on::<ShowSettings>(window, cx);
+}
+
 fn system_appearance(window: &Window) -> Appearance {
     match window.appearance() {
         WindowAppearance::Light | WindowAppearance::VibrantLight => Appearance::Light,
@@ -170,6 +202,15 @@ impl HudWindow {
             view.update(cx, |this, cx| this.request_quit(window, cx))
                 .is_err()
         });
+        // The Dock and logging out end the app without asking the window. Its
+        // tools must not go on alone, so this holds the exit until they stopped.
+        let quitting = cx.on_app_quit(|this, _| {
+            if let Some(shutdown) = this.shutdown.take() {
+                futures::executor::block_on(shutdown);
+            }
+            async {}
+        });
+        keep_menu_working(window.window_handle(), cx);
         let language = launch.system_language;
         set_menus(language, cx);
         let mut this = Self {
@@ -183,11 +224,12 @@ impl HudWindow {
             },
             screen: Screen::Starting,
             commands: None,
+            waiting: VecDeque::new(),
             shutdown: None,
             scrolls: Scrolls::default(),
             focus,
             menu_language: language,
-            _appearance: appearance,
+            _subscriptions: [appearance, quitting],
         };
         match launch.start {
             Start::Ready(settings) => this.start(*settings, window, cx),
@@ -299,6 +341,7 @@ impl HudWindow {
         let (language, opened) = (model.language, model.section != section);
         if opened {
             self.scrolls.content.set_offset(point(px(0.), px(0.)));
+            self.scrolls.selected.set(None);
         }
         if language != self.menu_language {
             self.menu_language = language;
@@ -315,14 +358,34 @@ impl HudWindow {
                 Effect::Quit => self.shut_down(cx),
             }
         }
-        if commands.is_empty() {
+        if !commands.is_empty() {
+            self.request(commands, cx);
+        }
+    }
+
+    /// Hands `commands` to the agents, later if they are busy: the state
+    /// already counts on every request being answered.
+    fn request(&mut self, commands: Vec<Command>, cx: &mut Context<Self>) {
+        let Some(sender) = &self.commands else { return };
+        let delivering = !self.waiting.is_empty();
+        self.waiting.push_back(commands);
+        if delivering {
             return;
         }
-        if let Some(sender) = &self.commands
-            && let Err(error) = sender.try_send(commands)
-        {
-            tracing::warn!(%error, "dropped a request");
-        }
+        let sender = sender.clone();
+        cx.spawn(async move |this, cx| {
+            // The front stays in place until it is delivered, which marks
+            // this task as running.
+            while let Ok(Some(commands)) = this.update(cx, |this, _| this.waiting.front().cloned())
+            {
+                let delivered = sender.send(commands).await;
+                if let Err(error) = delivered {
+                    tracing::warn!(%error, "request not delivered");
+                }
+                this.update(cx, |this, _| this.waiting.pop_front()).ok();
+            }
+        })
+        .detach();
     }
 
     /// Scrolls the content by whole lines, within its limits.
@@ -357,12 +420,15 @@ impl HudWindow {
                 .log
                 .scroll_to_item(model.log.selected, ScrollStrategy::Nearest),
             Section::Updates | Section::Settings => {
-                // Where the row is, is only known once it was drawn.
+                // Where the row is, is only known once it was drawn, and these
+                // callbacks run before their frame is.
                 let scrolls = self.scrolls.clone();
                 window.on_next_frame(move |window, _| {
-                    if scroll_to_selected(&scrolls) {
-                        window.refresh();
-                    }
+                    window.on_next_frame(move |window, _| {
+                        if scroll_to_selected(&scrolls) {
+                            window.refresh();
+                        }
+                    });
                 });
             }
             Section::Overview | Section::Ai => {}

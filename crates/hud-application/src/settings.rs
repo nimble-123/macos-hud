@@ -325,8 +325,8 @@ pub enum SettingsError {
 pub struct InitialSetup {
     /// Workspace folders as entered; `~/` is allowed.
     pub workspaces: Vec<String>,
-    /// Chosen glyph set.
-    pub icons: IconPreference,
+    /// Chosen glyph set; `None` keeps the one in the file, if any.
+    pub icons: Option<IconPreference>,
     /// Read Claude Code's logs.
     pub claude: bool,
     /// Read Codex's logs.

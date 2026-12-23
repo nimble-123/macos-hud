@@ -1,6 +1,6 @@
 //! First-run setup: which folders to scan and whose AI logs to read.
 
-use hud_application::settings::{IconPreference, InitialSetup};
+use hud_application::settings::InitialSetup;
 
 /// Step of the setup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,8 +124,8 @@ impl Setup {
                 .filter(|folder| folder.chosen)
                 .map(|folder| folder.path.clone())
                 .collect(),
-            // Only the terminal UI has glyph sets; Unicode is its default.
-            icons: IconPreference::Unicode,
+            // Only the terminal UI has glyph sets.
+            icons: None,
             claude: self.sources[0],
             codex: self.sources[1],
         }
@@ -162,7 +162,7 @@ mod tests {
             choices,
             Some(InitialSetup {
                 workspaces: vec!["~/workspace".into(), "~/oss".into(), "/Volumes/x".into()],
-                icons: IconPreference::Unicode,
+                icons: None,
                 claude: true,
                 codex: true,
             })
