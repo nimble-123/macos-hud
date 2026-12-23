@@ -1,5 +1,6 @@
 //! Activity calendar: levels, month labels and totals for the drawn weeks.
 
+use hud_display::calendar::{Levels, longest_streak};
 use hud_domain::activity::ActivityCalendar;
 use jiff::ToSpan;
 
@@ -30,41 +31,19 @@ impl Calendar {
         if days.iter().all(|&day| day == 0) {
             return None;
         }
-        let bounds = quartiles(days);
+        let levels = Levels::new(days);
         let first = source
             .first_day
             .checked_add((7 * i64::try_from(skip).unwrap_or(0)).days())
             .unwrap_or(source.first_day);
         Some(Self {
-            levels: days.iter().map(|&day| level(day, bounds)).collect(),
+            levels: days.iter().map(|&day| levels.of(day)).collect(),
             weeks,
             months: months(first, weeks),
             total: days.iter().sum(),
             active_days: days.iter().filter(|&&day| day > 0).count(),
             longest_streak: longest_streak(days),
         })
-    }
-}
-
-/// Quartiles of the active days, as GitHub grades its calendar.
-fn quartiles(days: &[u64]) -> [u64; 3] {
-    let mut active: Vec<u64> = days.iter().copied().filter(|&day| day > 0).collect();
-    active.sort_unstable();
-    [1, 2, 3].map(|quarter| {
-        active
-            .get((active.len() * quarter / 4).min(active.len().saturating_sub(1)))
-            .copied()
-            .unwrap_or(0)
-    })
-}
-
-fn level(count: u64, bounds: [u64; 3]) -> u8 {
-    match count {
-        0 => 0,
-        c if c <= bounds[0] => 1,
-        c if c <= bounds[1] => 2,
-        c if c <= bounds[2] => 3,
-        _ => 4,
     }
 }
 
@@ -86,15 +65,6 @@ fn months(first: jiff::civil::Date, weeks: usize) -> Vec<(usize, i8)> {
         }
     }
     labels
-}
-
-fn longest_streak(days: &[u64]) -> usize {
-    days.iter()
-        .fold((0, 0), |(best, current), &day| {
-            let current = if day > 0 { current + 1 } else { 0 };
-            (best.max(current), current)
-        })
-        .0
 }
 
 #[cfg(test)]

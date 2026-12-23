@@ -9,7 +9,7 @@ use super::widgets::{DISPLAY, Kind, bars, icon_svg};
 use super::{Ui, ai, dialogs, log, overview, settings, updates, workspaces};
 use crate::format;
 use crate::model::{Model, Section};
-use crate::overview::{recent_problems, update_count};
+use crate::overview::update_count;
 use crate::repos;
 use crate::status::{self, Status};
 use crate::update::Msg;
@@ -91,10 +91,12 @@ fn badges(model: &Model, section: Section) -> Vec<(Status, usize)> {
             0 => Vec::new(),
             count => vec![(Status::Advisory, count)],
         },
-        Section::Log => match recent_problems(model).len() {
-            0 => Vec::new(),
-            count => vec![(Status::Caution, count)],
-        },
+        Section::Log => {
+            match hud_display::overview::recent_problems(&model.actions, model.wall).count() {
+                0 => Vec::new(),
+                count => vec![(Status::Caution, count)],
+            }
+        }
         Section::Overview | Section::Ai | Section::Settings => Vec::new(),
     }
 }
@@ -474,7 +476,7 @@ fn fast_forward(ui: &Ui<'_>) -> Option<Vec<AnyElement>> {
             format!("{repo}: {text}")
         }
     };
-    let status = status::of_repo(result, true);
+    let status = Status::of_repo(result, true);
     Some(vec![
         ui.symbol(status, 12.).into_any_element(),
         text.into_any_element(),

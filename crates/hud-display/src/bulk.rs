@@ -3,7 +3,7 @@
 //! until all of them have ended.
 //!
 //! Each part still passes its own permit in the agents; this only bundles
-//! the requests the Workspaces and Updates sections send one by one.
+//! the requests the lists of repositories and updates send one by one.
 
 use std::time::Instant;
 
@@ -14,21 +14,23 @@ use hud_domain::update::InstallTarget;
 
 /// What was started and what of it is still running.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Bulk {
+pub struct Bulk {
     /// Fast-forwards and installations started.
-    pub(crate) total: usize,
+    pub total: usize,
     /// Repositories whose fast-forward has not reported back yet.
-    pub(crate) repos: Vec<RepoPath>,
+    pub repos: Vec<RepoPath>,
     /// Packages whose installation has not ended yet.
-    pub(crate) targets: Vec<InstallTarget>,
+    pub targets: Vec<InstallTarget>,
     /// Parts that ended without success.
-    pub(crate) problems: usize,
+    pub problems: usize,
     /// When the last part ended.
-    pub(crate) finished_at: Option<Instant>,
+    pub finished_at: Option<Instant>,
 }
 
 impl Bulk {
-    pub(crate) fn new(repos: Vec<RepoPath>, targets: Vec<InstallTarget>) -> Self {
+    /// Starts counting `repos` and `targets`.
+    #[must_use]
+    pub fn new(repos: Vec<RepoPath>, targets: Vec<InstallTarget>) -> Self {
         Self {
             total: repos.len() + targets.len(),
             repos,
@@ -39,12 +41,13 @@ impl Bulk {
     }
 
     /// Parts that have ended, with or without success.
-    pub(crate) fn done(&self) -> usize {
+    #[must_use]
+    pub fn done(&self) -> usize {
         self.total - self.repos.len() - self.targets.len()
     }
 
     /// A fast-forward reported back.
-    pub(crate) fn repo_updated(&mut self, report: &RepoReport, now: Instant) {
+    pub fn repo_updated(&mut self, report: &RepoReport, now: Instant) {
         let Some(index) = self.repos.iter().position(|repo| *repo == report.repo) else {
             return;
         };
@@ -57,7 +60,7 @@ impl Bulk {
     }
 
     /// An installation changed its state.
-    pub(crate) fn job_changed(&mut self, job: &JobUpdate, now: Instant) {
+    pub fn job_changed(&mut self, job: &JobUpdate, now: Instant) {
         if !job.state.is_finished() {
             return;
         }

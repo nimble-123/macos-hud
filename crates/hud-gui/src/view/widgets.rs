@@ -8,7 +8,7 @@ use gpui::{
     Toggled, Transformation, div, px, relative, svg,
 };
 
-use crate::i18n::Language;
+use crate::i18n::{Language, Texts as _};
 use crate::status::Status;
 use crate::theme::Palette;
 

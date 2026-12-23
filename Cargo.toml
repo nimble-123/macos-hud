@@ -13,6 +13,7 @@ repository = "https://github.com/nimble-123/macos-hud"
 [workspace.dependencies]
 hud-domain = { path = "crates/hud-domain" }
 hud-application = { path = "crates/hud-application" }
+hud-display = { path = "crates/hud-display" }
 hud-infrastructure = { path = "crates/hud-infrastructure" }
 hud-gui = { path = "crates/hud-gui" }
 hud-runtime = { path = "crates/hud-runtime" }

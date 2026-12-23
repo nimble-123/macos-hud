@@ -13,7 +13,7 @@ use crate::Model;
 use crate::i18n::{t, t_args, t_count};
 use crate::icons::{Source, Status, source_glyph, status_glyph};
 use crate::model::Confirm;
-use crate::settings::Language;
+use hud_display::format;
 
 /// The package name column grows with the window between these widths.
 const MIN_NAME_WIDTH: usize = 12;
@@ -276,7 +276,7 @@ fn download_spans<'a>(model: &Model, progress: DownloadProgress, width: usize) -
     let theme = &model.theme;
     let language = model.settings.language;
     let muted = Style::new().fg(theme.muted);
-    let fetched = megabytes(progress.fetched, language);
+    let fetched = format::megabytes(progress.fetched, language);
     let mut spans = Vec::new();
     let sizes = match (progress.percent(), progress.total) {
         (Some(percent), Some(total)) => {
@@ -287,7 +287,7 @@ fn download_spans<'a>(model: &Model, progress: DownloadProgress, width: usize) -
                 Span::styled("░".repeat(BAR_WIDTH - filled), Style::new().fg(theme.rule)),
                 Span::styled(format!(" {percent:>3} %"), muted),
             ]);
-            format!("  {fetched} / {} MB", megabytes(total, language))
+            format!("  {fetched} / {} MB", format::megabytes(total, language))
         }
         _ if progress.fetched > 0 => format!(" {fetched} MB"),
         _ => String::new(),
@@ -297,16 +297,6 @@ fn download_spans<'a>(model: &Model, progress: DownloadProgress, width: usize) -
         spans.push(Span::styled(sizes, muted));
     }
     spans
-}
-
-/// `45,3` or `45.3`: megabytes of 1,000,000 bytes, as Homebrew shows them.
-fn megabytes(bytes: u64, language: Language) -> String {
-    let tenths = bytes / 100_000;
-    let separator = match language {
-        Language::De => ',',
-        Language::En => '.',
-    };
-    format!("{}{separator}{}", tenths / 10, tenths % 10)
 }
 
 fn update_all_line<'a>(

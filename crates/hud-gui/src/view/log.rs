@@ -35,8 +35,8 @@ pub(crate) fn view(ui: &Ui<'_>) -> Div {
     let rows = log::visible(&model.actions, &model.log);
     let filters = Filter::ALL.map(|filter| {
         ui.segment(
-            filter.name(),
-            ui.t(filter.name()),
+            log::filter_name(filter),
+            ui.t(log::filter_name(filter)),
             model.log.filter == filter,
         )
         .on_click(ui.send(Msg::FilterLog(filter)))

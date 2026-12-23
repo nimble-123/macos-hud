@@ -73,7 +73,7 @@ fn build(model: &Model, width: u16) -> (Vec<Line<'_>>, Vec<Option<usize>>, usize
     }
     for (index, row) in rows.iter().enumerate() {
         let line = match row {
-            Row::Workspace { report, open } => {
+            Row::Workspace { report, open, .. } => {
                 if !lines.is_empty() {
                     lines.push(Line::raw(""));
                     map.push(None);
@@ -233,10 +233,11 @@ fn counts<'a>(model: &Model, repos: &[RepoReport]) -> Vec<Span<'a>> {
     spans
 }
 
-/// `   ◆ 2  ✖ 1` in the status colours.
+/// `   ◆ 2  ✖ 1` in the status colours, mildest first.
 fn deviation_spans<'a>(model: &Model, deviations: &[(Status, usize)]) -> Vec<Span<'a>> {
     deviations
         .iter()
+        .rev()
         .enumerate()
         .map(|(index, (status, count))| {
             let gap = if index == 0 { "   " } else { "  " };

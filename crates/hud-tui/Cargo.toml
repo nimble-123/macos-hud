@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 hud-application.workspace = true
+hud-display.workspace = true
 hud-domain.workspace = true
 jiff.workspace = true
 tracing.workspace = true

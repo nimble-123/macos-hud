@@ -9,11 +9,11 @@ use hud_application::settings::{
     ThemePreference,
 };
 use hud_application::{Command, SettingsCommand};
+use hud_display::wrap_step;
 use hud_domain::WorkspacePath;
 use hud_domain::usage::Provider;
 
 use crate::Model;
-use crate::model::wrap_step;
 
 /// State of the Settings tab.
 #[derive(Debug, Default)]

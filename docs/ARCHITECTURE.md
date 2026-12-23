@@ -125,6 +125,7 @@ crates/
   hud-domain/              Entities, Value Objects, Regeln (reine Funktionen)
   hud-application/         Use Cases, Agents (je ein Task mit eigenem Timer/Befehlskanal), Ports (Traits), Settings-Modell, Events/Commands
   hud-infrastructure/      Adapter: git, discovery, brew, npm, skills, claude, codex, otlp, claude_settings, sqlite, config, system (sysinfo), clock, process
+  hud-display/             Anzeigeregeln beider Oberflächen: Zeilen, Statuswerte, Zahlen- und Zeitformate; ohne Texte, Farben und UI-Bibliothek
   hud-tui/                 Ratatui-Präsentation (Elm-Architektur), Einrichtungsdialog, Maus, i18n, Theme, Symbolsätze
   hud-gui/                 GPUI-Präsentation der macOS-App: Zustand, Ansichten, Einrichtungsdialog, i18n, Theme, Schriften und Symbole
   hud-runtime/             Composition Root: Adapter bauen, Agents starten und stoppen, Befehle verteilen, Logging
@@ -137,8 +138,9 @@ crates/
 | `hud-domain` | `std`, `semver`, `jiff`, `thiserror` | Tokio, I/O, Serde-Formate, Ratatui |
 | `hud-application` | `hud-domain`, `tokio` (`rt-multi-thread`, `macros`, `sync`, `time`), `tokio-util`, `futures`, `jiff`, `tracing`, `thiserror` | Prozesse, Dateisystem, SQLite, Ratatui |
 | `hud-infrastructure` | `hud-application`, `hud-domain`, `tokio` (zusätzlich `process`, `fs`, `io-util`, `rt`, `net`), `tokio-util`, `futures`, `jiff`, `nix` (Signale), `rusqlite`, `rusqlite_migration`, `serde`, `serde_json`, `toml`, `toml_edit`, `sysinfo`, `hyper`, `hyper-util`, `http-body-util` (OTLP), `ruzstd`, `thiserror`, `tracing` | Ratatui, Crossterm |
-| `hud-tui` | `hud-application`, `hud-domain`, `ratatui`, `crossterm`, `fluent-templates`, `jiff`, `tracing` | `hud-infrastructure`, `hud-runtime`, `hud-gui` |
-| `hud-gui` | `hud-application`, `hud-domain`, `gpui`, `fluent-templates`, `futures`, `jiff`, `tokio` (nur Kanäle), `tracing` | `hud-infrastructure`, `hud-runtime`, `hud-tui`, Ratatui, Crossterm |
+| `hud-display` | `hud-application`, `hud-domain`, `jiff` | `hud-infrastructure`, `hud-runtime`, `hud-tui`, `hud-gui`, Ratatui, GPUI, Fluent |
+| `hud-tui` | `hud-application`, `hud-display`, `hud-domain`, `ratatui`, `crossterm`, `fluent-templates`, `jiff`, `tracing` | `hud-infrastructure`, `hud-runtime`, `hud-gui` |
+| `hud-gui` | `hud-application`, `hud-display`, `hud-domain`, `gpui`, `fluent-templates`, `futures`, `jiff`, `tokio` (nur Kanäle), `tracing` | `hud-infrastructure`, `hud-runtime`, `hud-tui`, Ratatui, Crossterm |
 | `hud-runtime` | `hud-application`, `hud-infrastructure`, `futures`, `jiff`, `tokio`, `tokio-util`, `thiserror`, `tracing`, `tracing-subscriber`, `tracing-appender` | `hud-tui`, `hud-gui`, Ratatui, GPUI |
 | `hud` | `hud-application`, `hud-infrastructure`, `hud-runtime`, `hud-tui` (nicht `hud-domain` direkt), `anyhow`, `crossterm`, `ratatui`, `futures`, `jiff`, `tokio`, `tracing`, `terminal-colorsaurus`, `sys-locale` | `hud-gui`, GPUI |
 | `hud-app` | `hud-application`, `hud-infrastructure`, `hud-runtime`, `hud-gui` (nicht `hud-domain` direkt), `anyhow`, `gpui_platform`, `futures`, `jiff`, `tokio`, `tracing`, `sys-locale` | `hud-tui`, Ratatui, Crossterm |
@@ -317,7 +319,21 @@ Befehle der Oberflächen sind nach Agent gruppiert: `Command::Workspaces(Workspa
 | `System(sample)` | `SystemAgent` | CPU, Speicher, Prozessanzahl |
 | `Volumes(list)` | `SystemAgent` | eingehängte Volumes mit freiem und gesamtem Platz |
 
-### 5.5 Ebene 2: Präsentation (`hud-tui`)
+### 5.5 Ebene 2: Präsentation (`hud-display`, `hud-tui`)
+
+`hud-display` enthält, was TUI und App gleich zeigen ([ADR 0013](adr/0013-gemeinsame-anzeigeregeln-in-hud-display.md)). Texte, Farben, Tasten und Anordnung gehören zur jeweiligen Oberfläche.
+
+| Modul in `hud-display` | Inhalt |
+|---|---|
+| `Status`, `Language` | Dringlichkeit eines Repos oder Protokolleintrags von `Neutral` bis `Warning`; Sprache für Zahlen und Zeiten |
+| `repos` | sichtbare Zeilen der Workspaces, Gruppen, Sortierung, Suche, Auswahl als `Selection` |
+| `log` | Filter und Suche im Protokoll |
+| `bulk` | Fortschritt von „Alles aktualisieren“ |
+| `overview` | Meldungen der Übersicht: Repos und Volumes mit Handlungsbedarf, Plan-Limits, KI-Nutzung von heute |
+| `calendar` | Stufen und längste Serie des Aktivitätskalenders |
+| `format` | Zahlen, Beträge, Größen, Dauern, Zeiten, Modellnamen, Pfade mit `~` |
+
+Module in `hud-tui`:
 
 | Modul | Inhalt |
 |---|---|
@@ -327,11 +343,11 @@ Befehle der Oberflächen sind nach Agent gruppiert: `Command::Workspaces(Workspa
 | `view` | `fn view(model: &Model, frame: &mut Frame)`, rein; je Tab ein Untermodul (`overview`, `workspaces`, `updates`, `ai`, `log`, `settings`) plus `ai_kpis` (Kennzahlen des KI-Tabs), `calendar` (Aktivitätskalender), `help` (Hilfe-Overlay); `areas` und `hit` für die Maus; `follow` hält in Listen die Auswahl sichtbar, `render_scrolled` und `max_scroll` begrenzen das freie Blättern von Übersicht und KI-Tab auf den Inhalt bei der aktuellen Terminalgröße; Spalten- und Balkenbreiten berechnet jede Ansicht aus der Breite ihrer Fläche (`bar_width`, `name_width`, `label_width`), `clip` kürzt mit `…` |
 | `mouse` | löst Klicks und Mausrad über `view::hit` auf und übersetzt sie in Tasten-Aktionen (Abschnitt 8.10) |
 | `bulk` | „Alles aktualisieren“ der Übersicht: Rückfrage, je Repo ein `WorkspaceCommand::FastForward` und für alle Pakete ein bestätigtes `UpdateCommand::InstallAll`, gemeinsamer Fortschritt bis alle `RepoUpdated`- und Job-Ereignisse eingetroffen sind |
-| `log_tab` | Filter, Suche und Auswahl des Protokoll-Tabs; fordert das Protokoll neu an, solange der Tab offen ist |
-| `workspaces_tab` | sichtbare Zeilen des Workspaces-Tabs (`rows`: Workspace-Köpfe, Repos mit Einrückung, Sammelzeile der aktuellen), Ansicht „nur Abweichungen“/„alle“, ein- und ausgeklappte Gruppen je Ordner, Sortierung nach Name oder Status (unter Geschwistern), Suche nach Name oder Branch, Auswahl als `Selection` (Workspace oder Repo) und die Tasten des Tabs |
+| `log_tab` | Bedienung von Filter, Suche und Auswahl des Protokoll-Tabs; fordert das Protokoll neu an, solange der Tab offen ist |
+| `workspaces_tab` | Zustand und Tasten des Workspaces-Tabs über `hud_display::repos` (`rows`: Workspace-Köpfe, Repos mit Einrückung, Sammelzeile der aktuellen), Ansicht „nur Abweichungen“/„alle“, ein- und ausgeklappte Gruppen je Ordner, Sortierung nach Name oder Status (unter Geschwistern), Suche nach Name oder Branch, Auswahl als `Selection` (Workspace oder Repo) |
 | `settings_tab` | Zeilen des Einstellungen-Tabs, Pfadeingabe, Entfernen-Dialog; Änderungen nur als `SettingsCommand` |
 | `setup` | Einrichtungsdialog: `SetupModel`, `update_setup`, `view_setup` |
-| `settings` | `UiSettings::resolve` (Sprache, Erscheinungsbild, Symbolsatz aus Config und System), `Language::from_locale`, `ColorDepth::from_env` |
+| `settings` | `UiSettings::resolve` (Sprache, Erscheinungsbild, Symbolsatz aus Config und System), `ColorDepth::from_env` |
 | `icons` | Glyphen je Symbolsatz (`unicode`, `nerd`, `ascii`) für Status und Quellen |
 | `theme` | Palette aus [DESIGN.md](DESIGN.md), Farbtiefe, hell/dunkel |
 | `i18n` | Fluent-Loader (`t`, `t_args`, `t_count`) für `locales/{de,en}/hud.ftl`; die `view`-Module bilden Domain-Enums auf Nachrichten-IDs ab |
@@ -345,8 +361,8 @@ Die App folgt demselben Muster wie die TUI: ein `Model`, ein reines `update` und
 | `app` | öffentliche Schnittstelle: `open(host, launch, cx)` öffnet das Fenster; `Host` ist der Trait, über den das Binary Einrichtung und Agents anbietet (`save_setup`, `start` → `Connection { commands, events, shutdown }`). `HudWindow` hält den Bildschirm (Einrichtung, Start, Hauptfenster, Fehler), übersetzt GPUI-Ereignisse in `Msg` und führt `Effect`s aus |
 | `model`, `update` | `Model` und `update(&mut Model, Msg) -> Vec<Effect>`, rein; `Effect::{Run(Command), Reveal, Scroll, PickFolder, Quit}` |
 | `keys`, `menu` | Tasten je Bereich und Dialog als reine Funktion `Key -> Msg`; Menüleiste und `⌘`-Kürzel als GPUI-Actions |
-| `overview`, `repos`, `log`, `settings_rows`, `bulk`, `setup` | Zustand und Zeilen der Bereiche ohne GPUI-Bezug: Meldungen, sichtbare Repos, Protokollfilter, Einstellungen, „Alles aktualisieren“, Einrichtung |
-| `status`, `format`, `calendar`, `theme`, `i18n` | Statuswerte und Texte, Zahlen und Zeiten, Kalenderspalten, Palette aus [DESIGN.md](DESIGN.md), Fluent-Loader für `locales/{de,en}/hud.ftl` |
+| `overview`, `repos`, `log`, `settings_rows`, `setup` | Zustand und Zeilen der Bereiche ohne GPUI-Bezug, auf Basis von `hud-display`: Meldungen, sichtbare Repos, Protokollfilter, Einstellungen, Einrichtung |
+| `status`, `format`, `calendar`, `theme`, `i18n` | Texte und Farben der Statuswerte, Zahlen und Zeiten, Kalenderspalten, Palette aus [DESIGN.md](DESIGN.md), Fluent-Loader für `locales/{de,en}/hud.ftl` |
 | `view` | Ansichten je Bereich, `shell` (Seitenleiste, Fußzeile), `dialogs`, `setup`, gemeinsame Bausteine in `widgets`; Listen mit vielen Zeilen zeichnen nur den sichtbaren Teil |
 | `assets` | eingebettete Schriften (Chakra Petch, IBM Plex Sans und Mono) und SVG-Symbole |
 
@@ -730,6 +746,7 @@ Die Summen der KI-Nutzung je Zeitraum (Sessions, Token, Kosten, Telemetrie) sind
 | Domain | Unit-Tests aller Regeln; Property-Tests für Grenzfälle (z. B. „bei `tracked_changes > 0` nie `FastForward`“) | `proptest` |
 | Application | Use-Case- und Agent-Tests gegen handgeschriebene Fakes (`FakeGit`, `FakeDiscovery`, `FakeLog`, `FakeCache`, `FakeHistory`, `FakeClock` in `testing.rs`; lokale `FakeSource`/`FakeStore`); Aufrufe werden über Zähler in den Fakes geprüft (z. B. „Upgrade wurde *nicht* aufgerufen“) | Fakes |
 | Infrastructure | Parser-Tests mit Fixtures (Skills, npm, Claude einschließlich Subagents, Codex einschließlich `.jsonl.zst`); Git-Integrationstests mit temporären Repos und lokalem Bare-Repo als Upstream; Update-Adapter gegen `FakeRunner`; SQLite in-memory | `tempfile` |
+| Anzeigeregeln (`hud-display`) | Unit-Tests für Zeilen, Statuswerte, Zahlen und Zeiten beider Oberflächen | |
 | TUI | `update`- und Maus-Tests (Msg → Model/Commands); Snapshot-Tests von `view` und Einrichtung mit `TestBackend` (Text ohne Farben); jede Ansicht als Paar `…_in_german`/`…_in_english`, auch Dialoge, Hilfe, Einrichtung (beide Schritte), Updates- und Workspaces-Tab | `insta` |
 | macOS-App | Tasten und Ereignisse gegen das `Model`; jeder Bereich und Dialog gezeichnet in einem Testfenster, in beiden Sprachen und zwei Breiten; Kontrast aller Textfarben auf allen Flächen | `gpui` (`test-support`) |
 | Binary | CLI-Auswertung und Reset | `tempfile` |
@@ -759,6 +776,7 @@ Architekturentscheidungen stehen als einzelne Dateien in [`docs/adr/`](adr/) (Vo
 | [0010](adr/0010-untracked-dateien-blockieren-fast-forward-nicht.md) | Untracked Dateien blockieren den Fast-Forward nicht | akzeptiert |
 | [0011](adr/0011-otlp-empfaenger-auf-localhost.md) | OTLP-Empfänger auf localhost für Claude-Code-Telemetrie | akzeptiert |
 | [0012](adr/0012-gpui-fuer-die-macos-app.md) | GPUI für die macOS-App neben der TUI | akzeptiert |
+| [0013](adr/0013-gemeinsame-anzeigeregeln-in-hud-display.md) | Gemeinsame Anzeigeregeln in `hud-display` | akzeptiert |
 
 ---
 

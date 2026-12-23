@@ -2939,6 +2939,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hud-display"
+version = "0.15.0"
+dependencies = [
+ "hud-application",
+ "hud-domain",
+ "jiff",
+]
+
+[[package]]
 name = "hud-domain"
 version = "0.15.0"
 dependencies = [
@@ -2957,6 +2966,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "hud-application",
+ "hud-display",
  "hud-domain",
  "jiff",
  "tokio",
@@ -3015,6 +3025,7 @@ dependencies = [
  "crossterm",
  "fluent-templates",
  "hud-application",
+ "hud-display",
  "hud-domain",
  "insta",
  "jiff",

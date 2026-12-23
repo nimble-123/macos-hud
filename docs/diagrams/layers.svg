@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 960 688" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="layers-title layers-desc" id="layers-root">
         <title id="layers-title">Crate-Schichten</title>
-        <desc id="layers-desc">Abhängigkeitsgraph der acht Crates: Das Binary hud hängt von hud-tui und hud-runtime ab, das Binary hud-app von hud-gui und hud-runtime. hud-runtime hängt von hud-infrastructure ab, diese von hud-application, diese von hud-domain. hud-tui und hud-gui hängen von hud-application ab und dürfen hud-infrastructure nicht kennen.</desc>
+        <desc id="layers-desc">Abhängigkeitsgraph der neun Crates: Das Binary hud hängt von hud-tui und hud-runtime ab, das Binary hud-app von hud-gui und hud-runtime. hud-runtime hängt von hud-infrastructure ab, diese von hud-application, diese von hud-domain. hud-tui und hud-gui hängen von hud-display ab, dieses von hud-application; beide Oberflächen dürfen hud-infrastructure nicht kennen.</desc>
         <defs>
       <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
       #layers-root { --color-paper:   #f2f3f1;
@@ -26,8 +26,9 @@
 <path d="M 680,96 V 128 Q 680,136 688,136 H 792 Q 800,136 800,144 V 176" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
 <path d="M 480,232 V 296" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
 <path d="M 480,352 V 416" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
-<path d="M 128,232 V 436 Q 128,444 136,444 H 400" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
-<path d="M 832,232 V 436 Q 832,444 824,444 H 560" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
+<path d="M 128,232 V 416" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
+<path d="M 240,444 H 400" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
+<path d="M 832,232 V 376 Q 832,384 824,384 H 208 Q 200,384 200,392 V 416" fill="none" stroke="#47505c" stroke-width="1.2" marker-end="url(#layers-arrow)"/>
 <path d="M 480,472 V 536" fill="none" stroke="#b02a8a" stroke-width="1.4" marker-end="url(#layers-arrow-accent)"/>
 <path d="M 192,232 V 316 Q 192,324 200,324 H 400" fill="none" stroke="#b42f25" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#layers-arrow-warn)"/>
 <path d="M 768,232 V 316 Q 768,324 760,324 H 560" fill="none" stroke="#b42f25" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#layers-arrow-warn)"/>
@@ -71,6 +72,12 @@
 <text x="422" y="311" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
 <text x="480" y="326" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-infrastructure</text>
 <text x="480" y="342" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Adapter · Prozesse</text>
+<rect x="80" y="416" width="160" height="56" rx="6" fill="#f2f3f1"/>
+<rect x="80" y="416" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
+<rect x="88" y="422" width="28" height="12" rx="2" fill="none" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.4"/>
+<text x="102" y="431" fill="#1c2128" font-size="7" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="160" y="446" fill="#1c2128" font-size="12" font-weight="600" font-family="'Chakra Petch', system-ui, sans-serif" text-anchor="middle">hud-display</text>
+<text x="160" y="462" fill="#47505c" font-size="9" font-family="'IBM Plex Mono', ui-monospace, monospace" text-anchor="middle">Anzeigeregeln</text>
 <rect x="400" y="416" width="160" height="56" rx="6" fill="#f2f3f1"/>
 <rect x="400" y="416" width="160" height="56" rx="6" fill="#ffffff" stroke="#1c2128" stroke-width="1"/>
 <rect x="408" y="422" width="28" height="12" rx="2" fill="none" stroke="#1c2128" stroke-width="0.8" stroke-opacity="0.4"/>

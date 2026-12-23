@@ -2,20 +2,7 @@
 
 use crate::settings::IconSet;
 
-/// Status levels following the EICAS colour code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Status {
-    /// Just done.
-    Ok,
-    /// Something is available or behind.
-    Advisory,
-    /// Skipped or needs a manual step.
-    Caution,
-    /// Error or diverged.
-    Warning,
-    /// Nothing to do.
-    Neutral,
-}
+pub use hud_display::Status;
 
 /// Things that get their own icon in the `nerd` set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

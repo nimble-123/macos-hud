@@ -1,16 +1,17 @@
 //! Key figures on top of the AI tab: fixed horizons, no switching.
 
 use hud_application::usecases::usage::{PeriodKpis, PeriodUsage, SourceUsage, UsageReport};
-use hud_domain::usage::{Accuracy, ModelId, PlanUsage, PlanWindow, Provider};
+use hud_domain::usage::{Accuracy, PlanUsage, PlanWindow, Provider};
 use jiff::Timestamp;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
-use super::ai::{compact, count, money};
 use crate::Model;
 use crate::i18n::{t, t_args, t_count};
 use crate::icons::Status;
 use crate::settings::Language;
+use hud_display::format;
+use hud_display::overview::plan_status;
 
 const LABEL_WIDTH: usize = 20;
 /// Columns a plan bar leaves for its label and the text after it.
@@ -141,7 +142,7 @@ fn consumption<'a>(
             format!(
                 "{}{}",
                 marker(usage.tokens.accuracy),
-                compact(tokens.total(), language)
+                format::compact(tokens.total(), language)
             ),
         ),
     ];
@@ -162,7 +163,10 @@ fn consumption<'a>(
     {
         kinds.push([
             soft(model, format!("{} ", t(language, key))),
-            Span::styled(compact(value, language), Style::new().fg(model.theme.ink)),
+            Span::styled(
+                format::compact(value, language),
+                Style::new().fg(model.theme.ink),
+            ),
         ]);
     }
     let cost_marker = match usage.cost.accuracy {
@@ -173,7 +177,7 @@ fn consumption<'a>(
         label(model, "ai-cost"),
         strong(
             model,
-            format!("{cost_marker}{}", money(usage.cost.value, language)),
+            format!("{cost_marker}{}", format::money(usage.cost.value, language)),
         ),
         soft(
             model,
@@ -183,7 +187,7 @@ fn consumption<'a>(
     let mut hit_line = vec![label(model, "kpi-cache-hit")];
     match usage.kpis.cache_hit {
         Some(hit) => hit_line.push(Span::styled(
-            percent(hit),
+            format::percent(hit),
             Style::new()
                 .fg(model.theme.status(Status::Advisory))
                 .add_modifier(Modifier::BOLD),
@@ -258,8 +262,8 @@ fn bar_and_legend<'a>(
         let gap = if index == 0 { "" } else { "      " };
         let entry = [
             Span::styled(format!("{gap}■ "), Style::new().fg(palette(model, index))),
-            soft(model, format!("{} ", family(id))),
-            strong(model, percent(*share)),
+            soft(model, format!("{} ", format::model_name(id))),
+            strong(model, format::percent(*share)),
         ];
         let entry_width: usize = entry.iter().map(Span::width).sum();
         if index > 0 && used + entry_width > width {
@@ -273,7 +277,7 @@ fn bar_and_legend<'a>(
 
 fn effort<'a>(model: &Model, kpis: &PeriodKpis, provider: Provider) -> Line<'a> {
     let language = model.settings.language;
-    let value = |share: Option<u16>| share.map_or_else(|| "—".to_owned(), percent);
+    let value = |share: Option<u16>| share.map_or_else(|| "—".to_owned(), format::percent);
     // Codex logs say nothing about subagents.
     if provider == Provider::Codex {
         return Line::from(vec![
@@ -357,7 +361,7 @@ fn plan_heading<'a>(model: &Model, plan: &PlanUsage, now: Timestamp) -> Line<'a>
         Some(name) => t_args(
             language,
             "kpi-plan-note",
-            &[("plan", &title_case(name)), ("ago", &ago)],
+            &[("plan", &format::title_case(name)), ("ago", &ago)],
         ),
         None => t_args(language, "kpi-plan-as-of", &[("ago", &ago)]),
     };
@@ -400,11 +404,9 @@ fn plan_lines<'a>(
         }
         let used = window.used_permille.min(1000);
         let filled = usize::from(used) * bar_width / 1000;
-        let color = if used >= 900 {
-            model.theme.status(Status::Caution)
-        } else {
-            model.theme.status(Status::Advisory)
-        };
+        let color = model
+            .theme
+            .status(plan_status(used).unwrap_or(Status::Advisory));
         Line::from(vec![
             name,
             Span::styled("█".repeat(filled), Style::new().fg(color)),
@@ -413,7 +415,7 @@ fn plan_lines<'a>(
                 Style::new().fg(model.theme.rule),
             ),
             Span::styled(
-                format!("   {}", percent(used)),
+                format!("   {}", format::percent(used)),
                 Style::new().fg(color).add_modifier(Modifier::BOLD),
             ),
             soft(
@@ -441,27 +443,11 @@ pub(super) fn window_name(language: Language, window: &PlanWindow, fallback: &st
 
 /// Local time; with the date when it is not the day of `now`.
 pub(super) fn clock(model: &Model, at: Timestamp, now: Timestamp) -> String {
-    let local = at.to_zoned(model.time_zone.clone());
-    let today = now.to_zoned(model.time_zone.clone()).date();
-    if local.date() == today {
-        return local.strftime("%H:%M").to_string();
-    }
-    match model.settings.language {
-        Language::De => local.strftime("%d.%m. %H:%M").to_string(),
-        Language::En => local.strftime("%m/%d %H:%M").to_string(),
-    }
+    format::clock(at, now, &model.time_zone, model.settings.language)
 }
 
 fn seconds_between(earlier: Timestamp, later: Timestamp) -> u64 {
     u64::try_from(later.duration_since(earlier).as_secs()).unwrap_or(0)
-}
-
-/// `plus` → `Plus`.
-fn title_case(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_default(|first| first.to_uppercase().chain(chars).collect())
 }
 
 fn projects<'a>(model: &Model, kpis: &PeriodKpis) -> Line<'a> {
@@ -469,37 +455,9 @@ fn projects<'a>(model: &Model, kpis: &PeriodKpis) -> Line<'a> {
     for (index, (name, share)) in kpis.projects.iter().take(5).enumerate() {
         let gap = if index == 0 { "" } else { "      " };
         spans.push(soft(model, format!("{gap}{name} ")));
-        spans.push(strong(model, percent(*share)));
+        spans.push(strong(model, format::percent(*share)));
     }
     Line::from(spans)
-}
-
-/// `Opus 5.5` from `claude-opus-5-5`, `Haiku 4.5` from `claude-haiku-4-5-20251001`,
-/// `GPT-5.6 Luna` from `gpt-5.6-luna`.
-fn family(model: &ModelId) -> String {
-    if let Some(rest) = model.as_str().strip_prefix("gpt-") {
-        let mut parts = rest.split('-');
-        let version = parts.next().unwrap_or_default();
-        let words: Vec<String> = parts.map(title_case).collect();
-        return [format!("GPT-{version}")]
-            .into_iter()
-            .chain(words)
-            .collect::<Vec<_>>()
-            .join(" ");
-    }
-    let mut parts = model.as_str().trim_start_matches("claude-").split('-');
-    let name = parts.next().unwrap_or_default();
-    let mut title = name.chars();
-    let name = title
-        .next()
-        .map_or_default(|first| first.to_uppercase().chain(title).collect::<String>());
-    // A date suffix has eight digits; version parts are short.
-    let version: Vec<&str> = parts.filter(|part| part.len() < 4).collect();
-    if version.is_empty() {
-        name
-    } else {
-        format!("{name} {}", version.join("."))
-    }
 }
 
 /// A counted phrase with grouped digits: plural forms only differ below 1 000,
@@ -507,16 +465,7 @@ fn family(model: &ModelId) -> String {
 fn counted(language: Language, key: &str, value: u64) -> String {
     match u32::try_from(value) {
         Ok(small) if small < 1_000 => t_count(language, key, "count", small),
-        _ => t_args(language, key, &[("count", &count(value, language))]),
-    }
-}
-
-/// `31 %`, or `<1 %` for anything above zero but below one percent.
-pub(super) fn percent(permille: u16) -> String {
-    match permille {
-        0 => "0 %".to_owned(),
-        1..5 => "<1 %".to_owned(),
-        _ => format!("{} %", (permille + 5) / 10),
+        _ => t_args(language, key, &[("count", &format::count(value, language))]),
     }
 }
 
@@ -563,16 +512,6 @@ fn fit(text: &str, width: usize) -> String {
 mod tests {
     use super::*;
 
-    fn id(text: &str) -> ModelId {
-        ModelId::try_from(text.to_owned()).expect("BUG")
-    }
-
-    #[test]
-    fn openai_families_keep_their_version_and_name() {
-        assert_eq!(family(&id("gpt-5.6-luna")), "GPT-5.6 Luna");
-        assert_eq!(family(&id("gpt-5-codex")), "GPT-5 Codex");
-    }
-
     #[test]
     fn plan_windows_are_named_by_their_length() {
         let window = |minutes| PlanWindow {
@@ -585,20 +524,6 @@ mod tests {
         assert_eq!(name(Some(10_080)), "7 Tage");
         assert_eq!(name(Some(90)), "90 min");
         assert_eq!(name(None), "Hauptfenster");
-    }
-
-    #[test]
-    fn families_are_short_and_drop_dates() {
-        assert_eq!(family(&id("claude-opus-5-5")), "Opus 5.5");
-        assert_eq!(family(&id("claude-haiku-4-5-20251001")), "Haiku 4.5");
-        assert_eq!(family(&id("claude-opus-4-20250514")), "Opus 4");
-    }
-
-    #[test]
-    fn small_shares_are_shown_as_below_one_percent() {
-        assert_eq!(percent(3), "<1 %");
-        assert_eq!(percent(305), "31 %");
-        assert_eq!(percent(0), "0 %");
     }
 
     #[test]

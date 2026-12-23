@@ -56,17 +56,21 @@ Weicht ein Skill von dieser Datei ab, gilt diese Datei; die Abweichung wird als 
 
 ```
 hud (Binary TUI)             hud-app (Binary macOS-App)
- ├─ hud-tui                   ├─ hud-gui            → hud-application, hud-domain
+ ├─ hud-tui                   ├─ hud-gui
  └─ hud-runtime               └─ hud-runtime
 
 hud-runtime (Composition Root)
  └─ hud-infrastructure → hud-application, hud-domain
      └─ hud-application → hud-domain
+
+hud-tui, hud-gui
+ └─ hud-display        → hud-application, hud-domain
 ```
 
 - `hud-domain`: keine I/O, kein Tokio, kein Serde-Format, kein Ratatui. Regeln sind reine Funktionen.
 - `hud-application`: Use Cases und Ports (Traits). Keine Prozesse, keine Dateien, kein SQLite.
 - `hud-infrastructure`: Adapter. Kein Ratatui.
+- `hud-display`: Anzeigeregeln, die beide Oberflächen teilen (Zeilen, Status, Zahlenformate). Keine Texte, keine Farben, keine UI-Bibliothek.
 - `hud-tui` und `hud-gui`: kennen weder `hud-infrastructure` noch einander. Enthalten alle UI-Texte (i18n) ihrer Oberfläche.
 - `hud-runtime`: baut Adapter und startet Agents. Kein Ratatui, kein GPUI.
 - GPUI nur in `hud-gui` und `hud-app`.

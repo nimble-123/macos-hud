@@ -11,20 +11,19 @@ use hud_application::{
     AppEvent, Command, LogCommand, ReportSource, SettingsCommand, TelemetryCommand, UpdateCommand,
     WorkspaceCommand,
 };
+use hud_display::wrap_step;
 use hud_domain::WorkspacePath;
 use hud_domain::git::RepoPath;
 use hud_domain::update::InstallTarget;
 use hud_domain::usage::Period;
 use jiff::Timestamp;
 
-use crate::bulk::Bulk;
 use crate::log::{self, Filter};
-use crate::model::{
-    Dialog, FastForwardNotice, LOAD_SAMPLES, Model, Scan, Section, app_update, wrap_step,
-};
+use crate::model::{Dialog, FastForwardNotice, LOAD_SAMPLES, Model, Scan, Section, app_update};
 use crate::repos::{self, Leave, Selection};
 use crate::settings_rows::{self, SettingsRow};
 use crate::theme::Appearance;
+use hud_display::bulk::Bulk;
 
 /// What happened: an event from the agents, the clock, or the user.
 #[derive(Debug, Clone)]

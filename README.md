@@ -215,7 +215,7 @@ hud reads usage fields from Claude Code session logs (`~/.claude/projects`, or `
 
 ## Architecture
 
-Eight crates. Dependencies point inwards only, and the domain knows nothing about terminals, processes or files.
+Nine crates. Dependencies point inwards only, and the domain knows nothing about terminals, processes or files.
 
 ```
 hud                            binary of the terminal UI
@@ -227,6 +227,10 @@ hud-app                        binary of the macOS app
     └── hud-infrastructure     adapters: git, brew, npm, skills, Claude, Codex, OTLP, SQLite, config, system
         └── hud-application    agents, use cases and ports
             └── hud-domain     rules as pure functions, permits, value types
+
+hud-tui, hud-gui
+└── hud-display                what both show alike: rows, status, number formats
+    └── hud-application
 ```
 
 The full picture, including decisions and quality scenarios, is in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and the [decision records](docs/adr/).

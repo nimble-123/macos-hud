@@ -5,7 +5,6 @@
 
 mod app;
 mod assets;
-mod bulk;
 mod calendar;
 mod format;
 mod i18n;

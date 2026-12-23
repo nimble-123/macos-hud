@@ -55,16 +55,16 @@ use std::time::{Duration, Instant};
 use hud_application::usecases::updates::{JobId, JobUpdate, SourceReport};
 use hud_application::usecases::workspaces::{RepoReport, RepoState, WorkspaceReport};
 use hud_domain::git::RepoPath;
-use hud_domain::update::{InstallTarget, PackageKind, SourceId, Version};
+use hud_domain::update::{InstallTarget, SourceId, Version};
 
 use hud_application::settings::Settings;
 use hud_domain::action::ActionRecord;
 
-use crate::log_tab::LogTab;
+use crate::log_tab::LogView;
 use crate::settings::{System, UiSettings};
 use crate::settings_tab::SettingsTab;
 use crate::theme::Theme;
-use crate::workspaces_tab::WorkspacesTab;
+use crate::workspaces_tab::RepoList;
 
 /// How long a finished fast-forward stays highlighted before it returns to
 /// the quiet normal state (`docs/DESIGN.md` §6).
@@ -98,27 +98,9 @@ pub(crate) enum Confirm {
     },
 }
 
-/// Moves a list cursor one row up (`-1`) or down (`1`), wrapping around at
-/// both ends. An empty list keeps the cursor at 0.
-pub(crate) fn wrap_step(index: usize, delta: isize, count: usize) -> usize {
-    if count == 0 {
-        return 0;
-    }
-    (index.cast_signed() + delta)
-        .rem_euclid(count.cast_signed())
-        .cast_unsigned()
-}
-
 /// The version `target` installs when it is hud's own Homebrew formula.
 pub(crate) fn hud_update(target: &InstallTarget) -> Option<&Version> {
-    let InstallTarget::Package(candidate) = target else {
-        return None;
-    };
-    let name = candidate.name.as_str();
-    let is_hud = candidate.source == SourceId::Homebrew
-        && candidate.kind == PackageKind::Formula
-        && (name == "hud" || name.ends_with("/hud"));
-    is_hud.then_some(&candidate.latest)
+    hud_display::own_update(target, "hud")
 }
 
 /// Complete UI state. Changed only by [`crate::update`].
@@ -137,7 +119,7 @@ pub struct Model {
     /// A manual update check runs; cleared by the next update report.
     pub(crate) checking_updates: bool,
     pub(crate) ff_notice: Option<FfNotice>,
-    pub(crate) workspaces_tab: WorkspacesTab,
+    pub(crate) workspaces_tab: RepoList,
     /// Repositories fast-forwarded recently, with the time it happened.
     pub(crate) recent_ok: HashMap<RepoPath, Instant>,
     /// Progress of the running scan, if any.
@@ -155,7 +137,7 @@ pub struct Model {
     /// Installations waiting for confirmation in the dialog.
     pub(crate) confirm: Option<Confirm>,
     /// The run started by `a` on the overview, until its result has shown.
-    pub(crate) bulk: Option<crate::bulk::Bulk>,
+    pub(crate) bulk: Option<hud_display::bulk::Bulk>,
     /// What the system reported at start-up; used for `auto` preferences.
     pub(crate) system: System,
     /// Settings as last reported; `None` until the settings agent sent them.
@@ -165,7 +147,7 @@ pub struct Model {
     /// Most recent logged actions, newest first.
     pub(crate) actions: Vec<ActionRecord>,
     /// Cursor, search and filter of the Log tab.
-    pub(crate) log_tab: LogTab,
+    pub(crate) log_tab: LogView,
     /// Telemetry receiver and Claude Code setup.
     pub(crate) telemetry: Option<Box<hud_application::usecases::telemetry::TelemetryStatus>>,
     /// Where switching telemetry on stands.
@@ -251,7 +233,7 @@ impl Model {
             syncing: false,
             checking_updates: false,
             ff_notice: None,
-            workspaces_tab: WorkspacesTab::default(),
+            workspaces_tab: RepoList::default(),
             recent_ok: HashMap::new(),
             scan: None,
             ticks: 0,
@@ -268,7 +250,7 @@ impl Model {
             preferences: None,
             settings_tab: SettingsTab::default(),
             actions: Vec::new(),
-            log_tab: LogTab::default(),
+            log_tab: LogView::default(),
             usage: None,
             ai_period: hud_domain::usage::Period::default(),
             overview_scroll: 0,
@@ -415,19 +397,6 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn wrap_step_goes_from_last_to_first_and_back() {
-        assert_eq!(wrap_step(2, 1, 3), 0);
-        assert_eq!(wrap_step(0, -1, 3), 2);
-        assert_eq!(wrap_step(1, 1, 3), 2);
-    }
-
-    #[test]
-    fn wrap_step_on_an_empty_list_stays_at_zero() {
-        assert_eq!(wrap_step(0, 1, 0), 0);
-        assert_eq!(wrap_step(0, -1, 0), 0);
-    }
 
     #[test]
     fn next_wraps_from_last_to_first() {

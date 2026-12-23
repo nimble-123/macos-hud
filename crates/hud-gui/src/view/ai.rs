@@ -14,10 +14,11 @@ use hud_domain::usage::{
 use super::Ui;
 use super::widgets::{DISPLAY, Fact, Kind, bars};
 use crate::format;
-use crate::overview::{PLAN_CAUTION, billing, billing_name, provider_name, window_name};
+use crate::overview::{billing, billing_name, provider_name, window_name};
 use crate::status::Status;
 use crate::theme::Palette;
 use crate::update::{Msg, can_enable_telemetry};
+use hud_display::overview::plan_status;
 
 fn period_name(period: Period) -> &'static str {
     match period {
@@ -585,11 +586,7 @@ fn plan_window(ui: &Ui<'_>, window: &PlanWindow, fallback: &str) -> Div {
         return row.child(ui.note(ui.ta("plan-reset-done", &[("time", &time)])));
     }
     let used = window.used_permille.min(1000);
-    let status = if used >= PLAN_CAUTION {
-        Status::Caution
-    } else {
-        Status::Advisory
-    };
+    let status = plan_status(used).unwrap_or(Status::Advisory);
     row.child(ui.bar(used, palette.status(status), 10.))
         .child(
             div()

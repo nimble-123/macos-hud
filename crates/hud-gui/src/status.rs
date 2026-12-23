@@ -5,33 +5,9 @@ use hud_application::usecases::workspaces::RepoState;
 use hud_domain::action::Outcome;
 use hud_domain::git::{GitOperation, SkipReason};
 
-use crate::i18n::Language;
+pub(crate) use hud_display::Status;
 
-/// Severity, mildest first; also the order in which badges show it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Status {
-    /// Normal, nothing to do.
-    Neutral,
-    /// Just done.
-    Ok,
-    /// Something is available.
-    Advisory,
-    /// Needs the user at some point.
-    Caution,
-    /// Failed or blocked.
-    Warning,
-}
-
-/// Status of a repository; `recent` while a fast-forward is highlighted.
-pub(crate) fn of_repo(state: &RepoState, recent: bool) -> Status {
-    match state {
-        RepoState::FastForwarded(_) if recent => Status::Ok,
-        RepoState::UpToDate | RepoState::FastForwarded(_) => Status::Neutral,
-        RepoState::Behind(_) => Status::Advisory,
-        RepoState::Skipped(SkipReason::Diverged { .. }) | RepoState::Error(_) => Status::Warning,
-        RepoState::Skipped(_) => Status::Caution,
-    }
-}
+use crate::i18n::{Language, Texts as _};
 
 /// What the state of a repository means, in words.
 pub(crate) fn repo_text(state: &RepoState, language: Language) -> String {
@@ -89,12 +65,13 @@ pub(crate) fn of_job(state: &JobState, language: Language) -> (Status, String) {
 
 /// Status and text of a logged action; `None` while it runs.
 pub(crate) fn of_outcome(outcome: Option<&Outcome>, language: Language) -> (Status, String) {
-    match outcome {
-        None => (Status::Advisory, language.t("outcome-running")),
-        Some(Outcome::Succeeded) => (Status::Ok, language.t("outcome-succeeded")),
-        Some(Outcome::Failed(_)) => (Status::Warning, language.t("outcome-failed")),
-        Some(Outcome::TimedOut) => (Status::Warning, language.t("outcome-timed-out")),
-        Some(Outcome::Skipped(_)) => (Status::Caution, language.t("outcome-skipped")),
-        Some(Outcome::Cancelled) => (Status::Caution, language.t("outcome-cancelled")),
-    }
+    let text = language.t(match outcome {
+        None => "outcome-running",
+        Some(Outcome::Succeeded) => "outcome-succeeded",
+        Some(Outcome::Failed(_)) => "outcome-failed",
+        Some(Outcome::TimedOut) => "outcome-timed-out",
+        Some(Outcome::Skipped(_)) => "outcome-skipped",
+        Some(Outcome::Cancelled) => "outcome-cancelled",
+    });
+    (Status::of_outcome(outcome), text)
 }
