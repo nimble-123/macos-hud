@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.0](https://github.com/nimble-123/macos-hud/compare/v0.14.0...v0.15.0) (2026-12-23)
+
+
+### Neue Funktionen
+
+* **app:** add a native macOS window app ([#203](https://github.com/nimble-123/macos-hud/issues/203)) ([1387b11](https://github.com/nimble-123/macos-hud/commit/1387b115da08644b75aef7d2a6dfed17dda04a8c)), refs [#194](https://github.com/nimble-123/macos-hud/issues/194)
+* **app:** install the macOS app with Homebrew ([#208](https://github.com/nimble-123/macos-hud/issues/208)) ([f2dfe3e](https://github.com/nimble-123/macos-hud/commit/f2dfe3ea7d41f45bfbd845cf00ebc7d44aff3ba6)), refs [#200](https://github.com/nimble-123/macos-hud/issues/200)
+* **updates:** download all Homebrew updates before installing them ([#195](https://github.com/nimble-123/macos-hud/issues/195)) ([f3a8b7e](https://github.com/nimble-123/macos-hud/commit/f3a8b7e6235364154e71dcb5bafa2ecec3471bb5))
+
+
+### Fehlerbehebungen
+
+* **deps:** update vulnerable and yanked crates ([#197](https://github.com/nimble-123/macos-hud/issues/197)) ([576a7e9](https://github.com/nimble-123/macos-hud/commit/576a7e917111116b48554107e19bbc35e4f79a9f))
+* **updates:** show a cask as finished when brew says so ([#207](https://github.com/nimble-123/macos-hud/issues/207)) ([c03766f](https://github.com/nimble-123/macos-hud/commit/c03766f5e9b3cf8586c06075826d603b0eeb97d1))
+
 ## [0.14.0](https://github.com/nimble-123/macos-hud/compare/v0.13.0...v0.14.0) (2026-10-18)
 
 
