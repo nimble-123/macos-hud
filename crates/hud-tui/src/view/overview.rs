@@ -1,15 +1,14 @@
 //! Overview: machine load with sparklines, then only what deviates (Dark Cockpit).
 
-use std::path::Path;
-
-use hud_application::ports::system::{SystemSample, Volume};
+use hud_application::ports::system::SystemSample;
 use hud_application::settings::{Billing, OverviewInsight};
 use hud_application::usecases::updates::JobState;
-use hud_application::usecases::workspaces::RepoState;
-use hud_domain::action::Outcome;
-use hud_domain::git::SkipReason;
+use hud_display::format;
+use hud_display::overview::{
+    RepoIssue, WindowRole, low_volumes, plan_limits, recent_problems, unpinned,
+};
 use hud_domain::update::{InstallTarget, SourceId, VersionBump};
-use hud_domain::usage::{Period, Provider};
+use hud_domain::usage::Provider;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -19,19 +18,12 @@ use super::ai_kpis;
 use crate::Model;
 use crate::i18n::{t, t_args, t_count};
 use crate::icons::{Source, Status, source_glyph, status_glyph};
-use crate::settings::Language;
 use crate::theme::Activity;
 
 const LABEL_WIDTH: usize = 12;
 /// One block per sample: 60 samples every 2 s are the last two minutes.
 pub(crate) const SPARK_SAMPLES: usize = 60;
 const BLOCKS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
-/// How far back the overview counts problems from the log.
-const PROBLEM_WINDOW: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
-/// Below this share of free space, in percent, a volume is shown.
-const LOW_SPACE: u8 = 10;
-/// From this share of a subscription window on, in per mille, the overview shows it.
-const PLAN_ATTENTION: u16 = 800;
 /// From here on a load value is shown in `caution`.
 const HIGH_LOAD: u8 = 90;
 
@@ -124,8 +116,8 @@ fn system_lines<'a>(model: &Model, width: u16) -> Vec<Line<'a>> {
             Span::styled(
                 format!(
                     "   {} / {}",
-                    gigabytes(latest.memory_used, language),
-                    gigabytes(latest.memory_total, language)
+                    format::gigabytes(latest.memory_used, language),
+                    format::gigabytes(latest.memory_total, language)
                 ),
                 Style::new().fg(theme.muted),
             ),
@@ -187,94 +179,57 @@ fn deviation_lines<'a>(model: &Model) -> Vec<Line<'a>> {
     lines
 }
 
-/// One line per volume that holds the system or a workspace and has less
-/// than [`LOW_SPACE`] percent free.
+/// One line per volume that runs out of space.
 fn volume_lines<'a>(model: &Model) -> Vec<Line<'a>> {
     let language = model.settings.language;
-    let paths = std::iter::once(Path::new("/")).chain(
-        model
-            .workspaces
-            .iter()
-            .map(|report| report.workspace.as_path()),
-    );
-    let mut seen: Vec<&Path> = Vec::new();
-    let mut lines = Vec::new();
-    for path in paths {
-        let Some(volume) = Volume::holding(&model.volumes, path) else {
-            continue;
-        };
-        if seen.contains(&volume.mount.as_path()) {
-            continue;
-        }
-        seen.push(&volume.mount);
-        let low =
-            u128::from(volume.available) * 100 < u128::from(volume.total) * u128::from(LOW_SPACE);
-        if low {
+    low_volumes(&model.volumes, &model.workspaces)
+        .into_iter()
+        .map(|volume| {
+            let free = format::gigabytes(volume.available, language);
             let text = t_args(
                 language,
                 "overview-disk-low",
-                &[
-                    ("name", &volume.name),
-                    ("free", &gigabytes(volume.available, language)),
-                ],
+                &[("name", &volume.name), ("free", &free)],
             );
-            lines.push(status_line(model, vec![(Status::Caution, text)]));
-        }
-    }
-    lines
+            status_line(model, vec![(Status::Caution, text)])
+        })
+        .collect()
 }
 
-/// One line per subscription window that still runs and is at least
-/// [`PLAN_ATTENTION`] used; `caution` from 90 % on, as in the AI tab.
+/// One line per subscription window that is almost used up.
 fn plan_lines<'a>(model: &Model) -> Vec<Line<'a>> {
     let language = model.settings.language;
-    let Some(report) = model.usage.as_ref() else {
+    let Some(usage) = model.usage.as_ref() else {
         return Vec::new();
     };
-    let now = model.wall.unwrap_or(report.at);
-    let mut lines = Vec::new();
-    for source in &report.sources {
-        let Some(plan) = &source.plan else {
-            continue;
-        };
-        let name = t(
-            language,
-            match source.state.provider {
+    let now = model.wall.unwrap_or(usage.at);
+    plan_limits(usage, now)
+        .into_iter()
+        .map(|limit| {
+            let source = match limit.provider {
                 Provider::Claude => "ai-claude",
                 Provider::Codex => "ai-codex",
-            },
-        );
-        let windows = [
-            (plan.primary, "plan-window-primary"),
-            (plan.secondary, "plan-window-secondary"),
-        ];
-        for (window, fallback) in windows {
-            let Some(window) = window.filter(|w| w.is_current(now)) else {
-                continue;
             };
-            let used = window.used_permille.min(1000);
-            if used < PLAN_ATTENTION {
-                continue;
-            }
+            let fallback = match limit.role {
+                WindowRole::Primary => "plan-window-primary",
+                WindowRole::Secondary => "plan-window-secondary",
+            };
             let text = t_args(
                 language,
                 "overview-plan-limit",
                 &[
-                    ("source", &name),
-                    ("window", &ai_kpis::window_name(language, &window, fallback)),
-                    ("percent", &ai_kpis::percent(used)),
-                    ("time", &ai_kpis::clock(model, window.resets_at, now)),
+                    ("source", &t(language, source)),
+                    (
+                        "window",
+                        &ai_kpis::window_name(language, &limit.window, fallback),
+                    ),
+                    ("percent", &format::percent(limit.used_permille)),
+                    ("time", &ai_kpis::clock(model, limit.window.resets_at, now)),
                 ],
             );
-            let status = if used >= 900 {
-                Status::Caution
-            } else {
-                Status::Advisory
-            };
-            lines.push(status_line(model, vec![(status, text)]));
-        }
-    }
-    lines
+            status_line(model, vec![(limit.status, text)])
+        })
+        .collect()
 }
 
 /// Logged actions that ended without success in the last 24 hours, as the
@@ -283,18 +238,7 @@ fn problems(model: &Model) -> u32 {
     let Some(wall) = model.wall else {
         return 0;
     };
-    let since = wall - PROBLEM_WINDOW;
-    let count = model
-        .actions
-        .iter()
-        .filter(|record| {
-            record
-                .outcome
-                .as_ref()
-                .is_some_and(|outcome| *outcome != Outcome::Succeeded)
-                && record.finished_at.unwrap_or(record.started_at) >= since
-        })
-        .count();
+    let count = recent_problems(&model.actions, wall).count();
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
@@ -317,14 +261,13 @@ fn repo_counts(model: &Model) -> RepoCounts {
         }
     }
     for repo in model.repo_rows() {
-        match &repo.state {
-            RepoState::UpToDate | RepoState::FastForwarded(_) => {}
-            // Opted out means behind and waiting for a manual fast-forward.
-            RepoState::Behind(_) | RepoState::Skipped(SkipReason::OptedOut) => counts.behind += 1,
-            RepoState::Skipped(SkipReason::Diverged { .. }) => counts.diverged += 1,
-            RepoState::Skipped(SkipReason::Ahead(_)) if unpushed => counts.unpushed += 1,
-            RepoState::Skipped(_) => counts.skipped += 1,
-            RepoState::Error(_) => counts.errors += 1,
+        match RepoIssue::of(&repo.state, unpushed) {
+            None => {}
+            Some(RepoIssue::Behind) => counts.behind += 1,
+            Some(RepoIssue::Diverged) => counts.diverged += 1,
+            Some(RepoIssue::Unpushed) => counts.unpushed += 1,
+            Some(RepoIssue::Skipped) => counts.skipped += 1,
+            Some(RepoIssue::Error) => counts.errors += 1,
         }
     }
     counts
@@ -337,8 +280,9 @@ fn updates_line<'a>(model: &Model) -> Option<Line<'a>> {
         .updates
         .iter()
         .filter_map(|report| {
-            let check = report.check.as_ref()?.as_ref().ok()?;
-            let count = check.candidates.iter().filter(|c| !c.pinned).count();
+            let count = unpinned(&model.updates)
+                .filter(|(source, _)| *source == report.source)
+                .count();
             (count > 0).then(|| (report.source, u32::try_from(count).unwrap_or(u32::MAX)))
         })
         .collect();
@@ -383,14 +327,8 @@ fn updates_line<'a>(model: &Model) -> Option<Line<'a>> {
 /// Unpinned updates across a major version, and those whose last
 /// installation in this session asked for a password, as the Updates tab marks them.
 fn attention(model: &Model) -> (u32, u32) {
-    let candidates = model
-        .updates
-        .iter()
-        .filter_map(|report| report.check.as_ref()?.as_ref().ok())
-        .flat_map(|check| &check.candidates)
-        .filter(|candidate| !candidate.pinned);
     let (mut major, mut password) = (0, 0);
-    for candidate in candidates {
+    for (_, candidate) in unpinned(&model.updates) {
         if candidate.bump() == VersionBump::Major {
             major += 1;
         }
@@ -453,41 +391,18 @@ fn calm_line<'a>(model: &Model) -> Line<'a> {
 fn ai_today<'a>(model: &Model) -> Option<Line<'a>> {
     let language = model.settings.language;
     let theme = &model.theme;
-    let report = model.usage.as_ref()?;
-    let today: Vec<_> = report
-        .sources
-        .iter()
-        .filter_map(|source| source.period(Period::Today))
-        .collect();
-    if today.is_empty() {
-        return None;
-    }
-    let tokens: u64 = today.iter().map(|usage| usage.tokens.value.total()).sum();
-    let cost = hud_domain::usage::CostEstimate {
-        micro_usd: today.iter().map(|usage| usage.cost.value.micro_usd).sum(),
-        prices_as_of: hud_domain::usage::PRICES_AS_OF,
-    };
-    // Only a pure API setup pays what the estimate says.
-    let billing = model
-        .preferences
-        .as_ref()
-        .map_or(Billing::Subscription, |p| {
-            let api = report.sources.iter().all(|source| {
-                let billing = match source.state.provider {
-                    Provider::Claude => p.claude.billing,
-                    Provider::Codex => p.codex.billing,
-                };
-                billing == Billing::Api
-            });
-            if api {
-                Billing::Api
-            } else {
-                Billing::Subscription
-            }
-        });
+    let today = hud_display::overview::ai_today(model.usage.as_ref()?, |provider| {
+        model
+            .preferences
+            .as_ref()
+            .map_or(Billing::Subscription, |preferences| match provider {
+                Provider::Claude => preferences.claude.billing,
+                Provider::Codex => preferences.codex.billing,
+            })
+    })?;
     let basis = t(
         language,
-        match billing {
+        match today.billing {
             Billing::Subscription => "ai-api-equivalent",
             Billing::Api => "ai-estimate",
         },
@@ -500,9 +415,9 @@ fn ai_today<'a>(model: &Model) -> Option<Line<'a>> {
         Span::styled(
             format!(
                 "{} {}   ≈ {}",
-                super::ai::compact(tokens, language),
+                format::compact(today.tokens, language),
                 t(language, "ai-tokens"),
-                super::ai::money(cost, language)
+                format::money(today.cost, language)
             ),
             Style::new().fg(theme.ink).add_modifier(Modifier::BOLD),
         ),
@@ -521,16 +436,6 @@ pub(crate) fn sparkline(values: &[u8], cells: usize) -> String {
         line.push(BLOCKS[index]);
     }
     line
-}
-
-/// `9,8 GB` or `9.8 GB` (binary gigabytes, as Activity Monitor shows them).
-fn gigabytes(bytes: u64, language: Language) -> String {
-    let tenths = bytes * 10 / (1024 * 1024 * 1024);
-    let (whole, tenth) = (tenths / 10, tenths % 10);
-    match language {
-        Language::De => format!("{whole},{tenth} GB"),
-        Language::En => format!("{whole}.{tenth} GB"),
-    }
 }
 
 fn fit(text: &str, width: usize) -> String {
@@ -596,11 +501,5 @@ mod tests {
             system_labels(crate::settings::IconSet::Unicode),
             vec!["CPU", "Memory", "Processes"]
         );
-    }
-
-    #[test]
-    fn gigabytes_use_binary_units() {
-        assert_eq!(gigabytes(16 * 1024 * 1024 * 1024, Language::De), "16,0 GB");
-        assert_eq!(gigabytes(10_522_669_876, Language::En), "9.8 GB");
     }
 }

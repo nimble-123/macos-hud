@@ -1,5 +1,7 @@
 //! AI activity as a contribution-style calendar: one column per week.
 
+use hud_display::calendar::{Levels, longest_streak};
+use hud_display::format;
 use hud_domain::activity::ActivityCalendar;
 use jiff::ToSpan;
 use ratatui::style::{Modifier, Style};
@@ -150,50 +152,13 @@ fn month_name(month: i8, language: Language) -> &'static str {
     }
 }
 
-/// GitHub-style levels: 0 for no activity, then the quartiles of active days.
-struct Levels {
-    bounds: [u64; 3],
-}
-
-impl Levels {
-    fn new(days: &[u64]) -> Self {
-        let mut active: Vec<u64> = days.iter().copied().filter(|&day| day > 0).collect();
-        active.sort_unstable();
-        let at = |quarter: usize| {
-            active
-                .get((active.len() * quarter / 4).min(active.len().saturating_sub(1)))
-                .copied()
-                .unwrap_or(0)
-        };
-        Self {
-            bounds: [at(1), at(2), at(3)],
-        }
-    }
-
-    fn of(&self, count: u64) -> u8 {
-        match count {
-            0 => 0,
-            c if c <= self.bounds[0] => 1,
-            c if c <= self.bounds[1] => 2,
-            c if c <= self.bounds[2] => 3,
-            _ => 4,
-        }
-    }
-}
-
 /// Totals, active days, longest streak and the legend.
 fn summary<'a>(model: &Model, activity: Activity, days: &[u64]) -> Line<'a> {
     let language = model.settings.language;
     let theme = &model.theme;
     let total: u64 = days.iter().sum();
     let active = days.iter().filter(|&&day| day > 0).count();
-    let streak = days
-        .iter()
-        .fold((0usize, 0usize), |(best, current), &day| {
-            let current = if day > 0 { current + 1 } else { 0 };
-            (best.max(current), current)
-        })
-        .0;
+    let streak = longest_streak(days);
     let mut spans = vec![
         Span::raw(" ".repeat(LABEL_WIDTH)),
         Span::styled(
@@ -201,7 +166,7 @@ fn summary<'a>(model: &Model, activity: Activity, days: &[u64]) -> Line<'a> {
                 language,
                 summary_key(activity),
                 &[
-                    ("answers", &super::ai::count(total, language)),
+                    ("answers", &format::count(total, language)),
                     ("days", &active.to_string()),
                     ("streak", &streak.to_string()),
                 ],
@@ -247,14 +212,6 @@ fn summary_key(activity: Activity) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn levels_split_active_days_into_quartiles() {
-        let levels = Levels::new(&[0, 1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(levels.of(0), 0);
-        assert_eq!(levels.of(1), 1);
-        assert_eq!(levels.of(8), 4);
-    }
 
     fn rendered(width: usize) -> Vec<String> {
         let model = Model::default();

@@ -2,79 +2,15 @@
 
 use crossterm::event::{KeyCode, KeyEvent};
 use hud_application::{AppEvent, Command, LogCommand, ReportSource};
-use hud_domain::action::{ActionRecord, Outcome, Trigger};
+pub(crate) use hud_display::log::{Filter, LogView};
+use hud_display::wrap_step;
+use hud_domain::action::ActionRecord;
 
 use crate::Model;
-use crate::model::wrap_step;
-
-/// State of the Log tab.
-#[derive(Debug, Default)]
-pub(crate) struct LogTab {
-    /// Index into [`visible`].
-    pub(crate) selected: usize,
-    /// Search text; matches target, summary and output.
-    pub(crate) query: String,
-    /// Whether the search input takes the keys.
-    pub(crate) searching: bool,
-    pub(crate) filter: Filter,
-    /// The detail pane takes most of the height to show more output.
-    pub(crate) expanded: bool,
-}
-
-/// Which actions the list shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum Filter {
-    #[default]
-    All,
-    Auto,
-    Manual,
-    /// Everything that did not succeed, and what is still running.
-    Problems,
-}
-
-impl Filter {
-    fn next(self) -> Self {
-        match self {
-            Self::All => Self::Auto,
-            Self::Auto => Self::Manual,
-            Self::Manual => Self::Problems,
-            Self::Problems => Self::All,
-        }
-    }
-
-    fn admits(self, record: &ActionRecord) -> bool {
-        match self {
-            Self::All => true,
-            Self::Auto => record.trigger == Trigger::Auto,
-            Self::Manual => record.trigger == Trigger::Manual,
-            Self::Problems => record.outcome != Some(Outcome::Succeeded),
-        }
-    }
-}
 
 /// Actions that pass filter and search, newest first.
 pub(crate) fn visible(model: &Model) -> Vec<&ActionRecord> {
-    let tab = &model.log_tab;
-    let query = tab.query.to_lowercase();
-    model
-        .actions
-        .iter()
-        .filter(|record| tab.filter.admits(record))
-        .filter(|record| query.is_empty() || haystack(record).contains(&query))
-        .collect()
-}
-
-fn haystack(record: &ActionRecord) -> String {
-    let detail = match &record.outcome {
-        Some(Outcome::Failed(text) | Outcome::Skipped(text)) => text.as_str(),
-        _ => "",
-    };
-    format!(
-        "{} {} {detail}",
-        record.target,
-        record.summary.as_deref().unwrap_or_default()
-    )
-    .to_lowercase()
+    hud_display::log::visible(&model.actions, &model.log_tab)
 }
 
 /// The selected action, if any.
@@ -155,7 +91,7 @@ pub(crate) fn clamp(model: &mut Model) {
 #[cfg(test)]
 mod tests {
     use crossterm::event::KeyModifiers;
-    use hud_domain::action::{ActionId, ActionKind};
+    use hud_domain::action::{ActionId, ActionKind, Outcome, Trigger};
 
     use super::*;
     use crate::{Msg, Tab, update};

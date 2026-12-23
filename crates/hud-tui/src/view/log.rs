@@ -273,15 +273,18 @@ fn render_detail(model: &Model, record: &ActionRecord, frame: &mut Frame, area: 
 /// Status and short text in the UI language; summaries are technical and
 /// stay in the detail pane.
 fn result(model: &Model, record: &ActionRecord) -> (Status, String) {
-    let language = model.settings.language;
-    match &record.outcome {
-        None => (Status::Advisory, t(language, "outcome-running")),
-        Some(Outcome::Succeeded) => (Status::Ok, t(language, "outcome-succeeded")),
-        Some(Outcome::Failed(_)) => (Status::Warning, t(language, "outcome-failed")),
-        Some(Outcome::TimedOut) => (Status::Warning, t(language, "outcome-timed-out")),
-        Some(Outcome::Skipped(_)) => (Status::Caution, t(language, "outcome-skipped")),
-        Some(Outcome::Cancelled) => (Status::Caution, t(language, "outcome-cancelled")),
-    }
+    let text = match &record.outcome {
+        None => "outcome-running",
+        Some(Outcome::Succeeded) => "outcome-succeeded",
+        Some(Outcome::Failed(_)) => "outcome-failed",
+        Some(Outcome::TimedOut) => "outcome-timed-out",
+        Some(Outcome::Skipped(_)) => "outcome-skipped",
+        Some(Outcome::Cancelled) => "outcome-cancelled",
+    };
+    (
+        Status::of_outcome(record.outcome.as_ref()),
+        t(model.settings.language, text),
+    )
 }
 
 fn duration(model: &Model, record: &ActionRecord) -> String {

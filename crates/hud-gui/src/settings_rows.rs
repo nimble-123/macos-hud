@@ -128,5 +128,5 @@ pub(crate) fn depth(settings: &Settings, step: isize) -> Option<u8> {
 
 fn cycle<T: Copy + PartialEq>(values: &[T], current: T, step: isize) -> T {
     let index = values.iter().position(|v| *v == current).unwrap_or(0);
-    values[crate::model::wrap_step(index, step, values.len())]
+    values[hud_display::wrap_step(index, step, values.len())]
 }

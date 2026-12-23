@@ -9,8 +9,9 @@ use hud_application::{
 use hud_domain::update::InstallTarget;
 use hud_domain::usage::Period;
 
-use crate::model::{Confirm, OK_HIGHLIGHT, Quit, ScanProgress, TelemetryFlow, wrap_step};
+use crate::model::{Confirm, OK_HIGHLIGHT, Quit, ScanProgress, TelemetryFlow};
 use crate::{Model, Msg, Tab};
+use hud_display::wrap_step;
 
 /// Applies a message to the model and returns the commands to run.
 ///

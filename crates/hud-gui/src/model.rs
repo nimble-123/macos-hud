@@ -14,17 +14,17 @@ use hud_domain::WorkspacePath;
 use hud_domain::action::ActionRecord;
 use hud_domain::activity::ActivityCalendar;
 use hud_domain::git::{RepoPath, SkipReason};
-use hud_domain::update::{InstallTarget, PackageKind, SourceId, Version};
+use hud_domain::update::{InstallTarget, SourceId, Version};
 use hud_domain::usage::Period;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-use crate::bulk::Bulk;
 use crate::i18n::Language;
 use crate::log::LogView;
-use crate::repos::ReposView;
-use crate::status::{self, Status};
+use crate::repos::RepoList;
+use crate::status::Status;
 use crate::theme::Appearance;
+use hud_display::bulk::Bulk;
 
 /// How long a finished fast-forward stays highlighted before it returns to
 /// the quiet normal state (`docs/DESIGN.md` §6).
@@ -71,7 +71,7 @@ impl Section {
     /// The section `step` further down, wrapping around.
     pub(crate) fn step(self, step: isize) -> Self {
         let index = Self::ALL.iter().position(|s| *s == self).unwrap_or(0);
-        Self::ALL[wrap_step(index, step, Self::ALL.len())]
+        Self::ALL[hud_display::wrap_step(index, step, Self::ALL.len())]
     }
 }
 
@@ -160,10 +160,10 @@ pub(crate) struct Model {
     pub(crate) scan: Option<Scan>,
     /// When the last sync with fetch ended.
     pub(crate) last_sync: Option<Instant>,
-    pub(crate) repos: ReposView,
+    pub(crate) repos: RepoList,
     pub(crate) fast_forward: Option<FastForwardNotice>,
     /// Repositories fast-forwarded recently, with the time it happened.
-    recent_ok: HashMap<RepoPath, Instant>,
+    pub(crate) recent_ok: HashMap<RepoPath, Instant>,
 
     pub(crate) updates: Vec<SourceReport>,
     /// A manual update check runs; cleared by the next update report.
@@ -203,14 +203,7 @@ pub(crate) struct Model {
 
 /// The version `target` installs when it is the Homebrew formula of this app.
 pub(crate) fn app_update(target: &InstallTarget) -> Option<&Version> {
-    let InstallTarget::Package(candidate) = target else {
-        return None;
-    };
-    let name = candidate.name.as_str();
-    let is_app = candidate.source == SourceId::Homebrew
-        && candidate.kind == PackageKind::Formula
-        && (name == "hud-app" || name.ends_with("/hud-app"));
-    is_app.then_some(&candidate.latest)
+    hud_display::own_update(target, "hud-app")
 }
 
 impl Model {
@@ -237,7 +230,7 @@ impl Model {
             syncing: false,
             scan: None,
             last_sync: None,
-            repos: ReposView::default(),
+            repos: RepoList::default(),
             fast_forward: None,
             recent_ok: HashMap::new(),
             updates: Vec::new(),
@@ -306,7 +299,7 @@ impl Model {
     }
 
     pub(crate) fn repo_status(&self, report: &RepoReport) -> Status {
-        status::of_repo(&report.state, self.recent_ok.contains_key(&report.repo))
+        crate::repos::status(self, report)
     }
 
     /// A manual fast-forward of `repo` has not reported back yet.
@@ -405,15 +398,4 @@ impl Model {
     pub(crate) fn seconds_since(&self, earlier: Instant) -> u64 {
         self.now.saturating_duration_since(earlier).as_secs()
     }
-}
-
-/// Moves an index up (`-1`) or down (`1`), wrapping around at both ends. An
-/// empty list keeps it at 0.
-pub(crate) fn wrap_step(index: usize, step: isize, count: usize) -> usize {
-    if count == 0 {
-        return 0;
-    }
-    (index.cast_signed() + step)
-        .rem_euclid(count.cast_signed())
-        .cast_unsigned()
 }

@@ -16,7 +16,7 @@ use crate::Model;
 use crate::i18n::{t, t_args, t_count};
 use crate::icons::{Source, Status, source_glyph, status_glyph};
 use crate::model::TelemetryFlow;
-use crate::settings::Language;
+use hud_display::format;
 
 const LABEL_WIDTH: usize = 20;
 /// The model name column grows with the window between these widths.
@@ -198,13 +198,13 @@ pub(super) fn telemetry_totals<'a>(model: &Model, usage: &PeriodUsage) -> Vec<Li
     vec![
         Line::from(vec![
             label("ai-active-time"),
-            partial(duration(active)),
+            partial(format::duration(active / 1_000)),
             muted(format!(
                 "   {} {}   {} {}",
                 t(language, "ai-active-user"),
-                duration(totals.active_user_ms),
+                format::duration(totals.active_user_ms / 1_000),
                 t(language, "ai-active-cli"),
-                duration(totals.active_cli_ms),
+                format::duration(totals.active_cli_ms / 1_000),
             )),
         ]),
         Line::from(vec![
@@ -213,8 +213,8 @@ pub(super) fn telemetry_totals<'a>(model: &Model, usage: &PeriodUsage) -> Vec<Li
                 language,
                 "ai-lines",
                 &[
-                    ("added", &count(totals.lines_added, language)),
-                    ("removed", &count(totals.lines_removed, language)),
+                    ("added", &format::count(totals.lines_added, language)),
+                    ("removed", &format::count(totals.lines_removed, language)),
                 ],
             )),
             muted(format!(
@@ -235,7 +235,7 @@ pub(super) fn telemetry_totals<'a>(model: &Model, usage: &PeriodUsage) -> Vec<Li
         ]),
         Line::from(vec![
             label("ai-cost-claude"),
-            partial(money(
+            partial(format::money(
                 CostEstimate {
                     micro_usd: totals.cost_micro_usd,
                     prices_as_of: hud_domain::usage::PRICES_AS_OF,
@@ -244,17 +244,6 @@ pub(super) fn telemetry_totals<'a>(model: &Model, usage: &PeriodUsage) -> Vec<Li
             )),
         ]),
     ]
-}
-
-/// `2 h 14 min`, `14 min` or `45 s`.
-fn duration(ms: u64) -> String {
-    let seconds = ms / 1_000;
-    let (hours, minutes) = (seconds / 3_600, seconds % 3_600 / 60);
-    match (hours, minutes) {
-        (0, 0) => format!("{seconds} s"),
-        (0, m) => format!("{m} min"),
-        (h, m) => format!("{h} h {m} min"),
-    }
 }
 
 /// A number column of the model table.
@@ -299,33 +288,33 @@ pub(super) fn model_table<'a>(
         column(
             "ai-responses",
             NUMBER_WIDTH,
-            Box::new(move |row| count(row.responses, language)),
+            Box::new(move |row| format::count(row.responses, language)),
         ),
         column(
             "ai-input",
             NUMBER_WIDTH,
-            Box::new(move |row| compact(row.tokens.input, language)),
+            Box::new(move |row| format::compact(row.tokens.input, language)),
         ),
         column(
             "ai-output",
             NUMBER_WIDTH,
-            Box::new(move |row| compact(row.tokens.output, language)),
+            Box::new(move |row| format::compact(row.tokens.output, language)),
         ),
         column(
             fourth,
             NUMBER_WIDTH,
-            Box::new(move |row| compact(fourth_value(&row.tokens), language)),
+            Box::new(move |row| format::compact(fourth_value(&row.tokens), language)),
         ),
         column(
             "ai-cache-read",
             NUMBER_WIDTH,
-            Box::new(move |row| compact(row.tokens.cache_read, language)),
+            Box::new(move |row| format::compact(row.tokens.cache_read, language)),
         ),
         column(
             "ai-cost",
             NUMBER_WIDTH + 2,
             Box::new(move |row| match row.cost {
-                Some(cost) => format!("≈ {}", money(cost, language)),
+                Some(cost) => format!("≈ {}", format::money(cost, language)),
                 None => "—".to_owned(),
             }),
         ),
@@ -390,54 +379,6 @@ pub(super) fn billing_label(model: &Model, provider: Provider) -> String {
             Billing::Api => "ai-estimate",
         },
     )
-}
-
-/// `$41.20` or `41,20 $`.
-pub(crate) fn money(cost: CostEstimate, language: Language) -> String {
-    let cents = (cost.micro_usd + 5_000) / 10_000;
-    let (dollars, rest) = (cents / 100, cents % 100);
-    match language {
-        Language::De => format!("{},{rest:02} $", group(dollars, '.')),
-        Language::En => format!("${}.{rest:02}", group(dollars, ',')),
-    }
-}
-
-/// Thousands grouped: `19 863` style per language.
-pub(super) fn count(value: u64, language: Language) -> String {
-    group(
-        value,
-        match language {
-            Language::De => '.',
-            Language::En => ',',
-        },
-    )
-}
-
-fn group(value: u64, separator: char) -> String {
-    let digits = value.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(separator);
-        }
-        out.push(digit);
-    }
-    out
-}
-
-/// `38,2 M` or `38.2M`: one decimal, units k, M, B.
-pub(crate) fn compact(value: u64, language: Language) -> String {
-    let (scaled, unit) = match value {
-        0..1_000 => return value.to_string(),
-        1_000..1_000_000 => (value * 10 / 1_000, "k"),
-        1_000_000..1_000_000_000 => (value * 10 / 1_000_000, "M"),
-        _ => (value / 100_000_000, "B"),
-    };
-    let (whole, tenth) = (scaled / 10, scaled % 10);
-    match language {
-        Language::De => format!("{whole},{tenth} {}", if unit == "B" { "Mrd" } else { unit }),
-        Language::En => format!("{whole}.{tenth}{unit}"),
-    }
 }
 
 fn fit(text: &str, width: usize) -> String {
@@ -589,44 +530,4 @@ fn render_telemetry_dialog(model: &Model, status: &TelemetryStatus, frame: &mut 
             .wrap(Wrap { trim: false }),
         dialog,
     );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn compact_numbers_follow_the_language() {
-        assert_eq!(compact(999, Language::De), "999");
-        assert_eq!(compact(38_240_000, Language::De), "38,2 M");
-        assert_eq!(compact(38_240_000, Language::En), "38.2M");
-        assert_eq!(compact(12_345, Language::En), "12.3k");
-        assert_eq!(compact(2_500_000_000, Language::De), "2,5 Mrd");
-    }
-
-    #[test]
-    fn money_rounds_to_cents_and_groups_thousands() {
-        let cost = |micro_usd| CostEstimate {
-            micro_usd,
-            prices_as_of: hud_domain::usage::PRICES_AS_OF,
-        };
-        assert_eq!(money(cost(41_204_999), Language::De), "41,20 $");
-        assert_eq!(money(cost(41_205_000), Language::En), "$41.21");
-        assert_eq!(money(cost(1_234_000_000), Language::En), "$1,234.00");
-        assert_eq!(money(cost(1_234_000_000), Language::De), "1.234,00 $");
-    }
-
-    #[test]
-    fn durations_use_the_largest_sensible_units() {
-        assert_eq!(duration(45_000), "45 s");
-        assert_eq!(duration(14 * 60_000), "14 min");
-        assert_eq!(duration(134 * 60_000), "2 h 14 min");
-    }
-
-    #[test]
-    fn counts_are_grouped() {
-        assert_eq!(count(19_863, Language::De), "19.863");
-        assert_eq!(count(1_537, Language::En), "1,537");
-        assert_eq!(count(12, Language::En), "12");
-    }
 }

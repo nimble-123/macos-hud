@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use fluent_templates::fluent_bundle::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader, langid, static_loader};
+pub use hud_display::Language;
 
 static_loader! {
     static LOCALES = {
@@ -18,51 +19,39 @@ static_loader! {
 static DE: LanguageIdentifier = langid!("de");
 static EN: LanguageIdentifier = langid!("en");
 
-/// UI language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Language {
-    /// German.
-    De,
-    /// English, also the fallback.
-    #[default]
-    En,
+fn id(language: Language) -> &'static LanguageIdentifier {
+    match language {
+        Language::De => &DE,
+        Language::En => &EN,
+    }
 }
 
-impl Language {
-    /// Picks the language from a BCP 47 locale such as `de-DE` or `en_US.UTF-8`.
-    #[must_use]
-    pub fn from_locale(locale: &str) -> Self {
-        let primary = locale.split(['-', '_', '.']).next().unwrap_or_default();
-        if primary.eq_ignore_ascii_case("de") {
-            Self::De
-        } else {
-            Self::En
-        }
-    }
-
-    fn id(self) -> &'static LanguageIdentifier {
-        match self {
-            Self::De => &DE,
-            Self::En => &EN,
-        }
-    }
-
+/// Texts of the window in a language.
+pub(crate) trait Texts: Copy {
     /// Text for a message id.
-    pub(crate) fn t(self, message: &str) -> String {
-        LOCALES.lookup(self.id(), message)
-    }
+    fn t(self, message: &str) -> String;
 
     /// Text for a message id with named string arguments.
-    pub(crate) fn ta(self, message: &str, args: &[(&'static str, &str)]) -> String {
+    fn ta(self, message: &str, args: &[(&'static str, &str)]) -> String;
+
+    /// Text for a message id whose `$count` selects the plural form.
+    fn tc(self, message: &str, count: usize) -> String;
+}
+
+impl Texts for Language {
+    fn t(self, message: &str) -> String {
+        LOCALES.lookup(id(self), message)
+    }
+
+    fn ta(self, message: &str, args: &[(&'static str, &str)]) -> String {
         let args: HashMap<Cow<'static, str>, FluentValue<'_>> = args
             .iter()
             .map(|(name, value)| (Cow::Borrowed(*name), FluentValue::from(*value)))
             .collect();
-        LOCALES.lookup_with_args(self.id(), message, &args)
+        LOCALES.lookup_with_args(id(self), message, &args)
     }
 
-    /// Text for a message id whose `$count` selects the plural form.
-    pub(crate) fn tc(self, message: &str, count: usize) -> String {
+    fn tc(self, message: &str, count: usize) -> String {
         // Plural forms only differ for small numbers; large ones are passed
         // as text so they keep the digit grouping of the language.
         if count >= 1_000 {
@@ -71,7 +60,7 @@ impl Language {
         }
         let args: HashMap<Cow<'static, str>, FluentValue<'_>> =
             HashMap::from([(Cow::Borrowed("count"), FluentValue::from(count))]);
-        LOCALES.lookup_with_args(self.id(), message, &args)
+        LOCALES.lookup_with_args(id(self), message, &args)
     }
 }
 
@@ -108,11 +97,5 @@ mod tests {
             Language::En.tc("ai-responses-count", 1751),
             "1,751 responses"
         );
-    }
-
-    #[test]
-    fn locale_picks_german_and_falls_back_to_english() {
-        assert_eq!(Language::from_locale("de_DE.UTF-8"), Language::De);
-        assert_eq!(Language::from_locale("fr-FR"), Language::En);
     }
 }

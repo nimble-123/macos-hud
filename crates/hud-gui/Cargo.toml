@@ -16,6 +16,7 @@ fluent-templates.workspace = true
 futures.workspace = true
 gpui.workspace = true
 hud-application.workspace = true
+hud-display.workspace = true
 hud-domain.workspace = true
 jiff.workspace = true
 tokio.workspace = true

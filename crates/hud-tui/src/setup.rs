@@ -12,10 +12,10 @@ use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 
 use crate::i18n::t;
 use crate::icons::{Source, Status, source_glyph, status_glyph};
-use crate::model::wrap_step;
 use crate::msg::Msg;
 use crate::settings::{IconSet, UiSettings};
 use crate::theme::Theme;
+use hud_display::wrap_step;
 
 const ICON_SETS: [IconSet; 3] = [IconSet::Unicode, IconSet::Nerd, IconSet::Ascii];
 
