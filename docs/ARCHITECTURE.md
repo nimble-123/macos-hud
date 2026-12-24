@@ -58,7 +58,7 @@ Alle Diagramme liegen als Quelle in `docs/diagrams/*.html` und eingebettet als `
 | Repository | `nimble-123/macos-hud`, öffentlich, proprietäre Lizenz, `publish = false` für alle Crates |
 | Versionierung | Conventional Commits, release-please, SemVer, eine Produktversion für den ganzen Workspace |
 | Merges | Squash-Merge; PR-Titel muss Conventional-Commit-Format haben |
-| Qualitäts-Gates | `fmt`, `clippy -D warnings`, `nextest`, `deny`, `cargo doc` mit `RUSTDOCFLAGS=-D warnings` (nur CI), `gitleaks` (Secret-Scan der gesamten Historie), PR-Titel nach Conventional Commits; lokal und in CI (GitHub Actions; Gates auf macOS-, Secret-Scan auf Ubuntu-Runner) |
+| Qualitäts-Gates | `fmt`, `clippy -D warnings`, `nextest`, `deny`, `cargo doc` mit `RUSTDOCFLAGS=-D warnings`, `gitleaks` (Secret-Scan der gesamten Historie, lokal zusätzlich der vorgemerkten Änderungen), PR-Titel nach Conventional Commits; lokal und in CI (GitHub Actions; Gates auf macOS-, Secret-Scan auf Ubuntu-Runner) |
 
 ### 2.3 Konventionen
 

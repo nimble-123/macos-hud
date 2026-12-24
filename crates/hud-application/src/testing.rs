@@ -1,4 +1,4 @@
-//! Hand-written fakes for the ports (fakes first, mockall only for call checks).
+//! Hand-written fakes for the ports (calls are checked with counters in the fakes).
 #![expect(
     clippy::unused_async_trait_impl,
     reason = "fakes answer immediately; the trait still needs async signatures"
