@@ -14,7 +14,7 @@ Closes #
 ## Checkliste
 
 - [ ] PR-Titel im Conventional-Commit-Format (`type(scope): beschreibung`)
-- [ ] Qualitäts-Gates lokal grün (`fmt`, `clippy`, `nextest`, `deny`)
+- [ ] Qualitäts-Gates lokal grün (`fmt`, `clippy`, `nextest`, `deny`, `doc`, `gitleaks`)
 - [ ] Neue Regeln mit Unit-/Property-Tests, neue Adapter mit Fixture-Tests
 - [ ] Keine Schichtverletzung (siehe AGENTS.md)
 - [ ] Neue UI-Texte in `de` und `en`

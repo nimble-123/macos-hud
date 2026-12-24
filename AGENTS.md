@@ -39,7 +39,7 @@ Bei Widerspruch gilt: PRD > ARCHITECTURE > DESIGN > Code-Kommentare. Widersprüc
 
 ## Skill-Nutzung
 
-Agenten mit Skill-Unterstützung (z. B. Claude Code) **müssen** vor der jeweiligen Tätigkeit den passenden Skill laden und befolgen. Agenten ohne Skill-Unterstützung wenden die Regeln dieser Datei sinngemäß an.
+Agenten mit Skill-Unterstützung (z. B. Claude Code) **müssen** vor der jeweiligen Tätigkeit den passenden Skill laden und befolgen. Ist ein Skill nicht installiert oder gibt es keine Skill-Unterstützung, gelten die Regeln dieser Datei sinngemäß; der PR nennt den fehlenden Skill.
 
 | Tätigkeit | Skills |
 |---|---|
@@ -96,12 +96,12 @@ hud-tui, hud-gui
 - Keine Sperre über `.await` halten (Ausnahme: Ressourcen-Sperren pro Paketmanager/Repo).
 - Begrenzte Channels. Blockierendes in `spawn_blocking` oder im DB-Thread.
 - `tracing` statt `println!`; strukturierte Felder.
-- Kommentare erklären das *Warum*. Öffentliche Items in Domain und Application mit `///`, fehlbare Funktionen mit `# Errors`.
+- Kommentare erklären das *Warum*. Öffentliche Items in Domain und Application mit `///`; Fehlerfälle stehen an den Varianten der Fehler-Enums.
 
 ## Tests
 
 - Testnamen beschreiben Verhalten: `sync_decision_skips_when_tracked_changes`.
-- Domain-Regeln: Unit-Tests plus `proptest`. Use Cases: gegen Fakes, `mockall` nur für Aufruf-Verifikation. Adapter: Fixtures und temporäre Git-Repos. TUI: `insta`-Snapshots in `de` und `en`. App: Tasten gegen das `Model`, Ansichten in einem GPUI-Testfenster.
+- Domain-Regeln: Unit-Tests plus `proptest`. Use Cases: gegen Fakes, Aufrufe über Zähler in den Fakes prüfen. Adapter: Fixtures und temporäre Git-Repos. TUI: `insta`-Snapshots in `de` und `en`. App: Tasten gegen das `Model`, Ansichten in einem GPUI-Testfenster.
 
 ## Qualitäts-Gates (vor jedem Commit)
 
@@ -111,7 +111,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo nextest run --workspace --locked
 cargo deny check
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-gitleaks git --redact
+gitleaks git --staged --redact   # vorgemerkte Änderungen
+gitleaks git --redact            # bisherige Commits
 ```
 
 ## Commits und PRs

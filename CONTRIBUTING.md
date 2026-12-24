@@ -47,10 +47,11 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo nextest run --workspace --locked
 cargo deny check
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-gitleaks git --redact
+gitleaks git --staged --redact   # vorgemerkte Änderungen
+gitleaks git --redact            # bisherige Commits
 ```
 
-Die CI führt dieselben Schritte aus (`gitleaks` als eigener Job) und prüft zusätzlich, dass der PR-Titel Conventional Commits folgt (`pr-title.yml`).
+Die CI führt dieselben Schritte aus (`gitleaks` als eigener Job, ohne `--staged`) und prüft zusätzlich, dass der PR-Titel Conventional Commits folgt (`pr-title.yml`).
 
 Snapshot-Tests prüfen und annehmen: `cargo insta review`.
 
