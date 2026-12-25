@@ -32,6 +32,9 @@ EOF
   hud-app)
     # A formula, not a cask: without notarisation macOS blocks an app that a
     # cask installs, while formulae are not quarantined.
+    # Homebrew's sandbox keeps formulae out of /Applications, so the command
+    # hud-app adds the link. It leaves anything already there alone and opens
+    # the app even if the folder is not writable.
     cat <<EOF
 class HudApp < Formula
   desc "Heads-up display for your developer machine as a macOS app"
@@ -47,6 +50,11 @@ class HudApp < Formula
     prefix.install "hud.app"
     (bin/"hud-app").write <<~SH
       #!/bin/bash
+      link="/Applications/hud.app"
+      if [ ! -e "\$link" ] && [ ! -L "\$link" ]; then
+        ln -s "#{opt_prefix}/hud.app" "\$link" 2>/dev/null &&
+          echo "Added hud to your Applications folder"
+      fi
       exec /usr/bin/open "#{opt_prefix}/hud.app"
     SH
   end
@@ -55,8 +63,9 @@ class HudApp < Formula
     <<~TEXT
       Open the app with:
         hud-app
-      To show it in your Applications folder:
-        ln -sfn "#{opt_prefix}/hud.app" /Applications/hud.app
+      The first start also adds it to your Applications folder.
+      After uninstalling, remove that link with:
+        rm /Applications/hud.app
     TEXT
   end
 

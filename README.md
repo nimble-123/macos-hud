@@ -98,7 +98,7 @@ brew install nimble-123/tap/hud       # terminal
 brew install nimble-123/tap/hud-app   # macOS app
 ```
 
-Open the app with `hud-app`, or put it in your Applications folder with the command Homebrew prints. Update with `brew upgrade hud hud-app`; every release updates both formulae automatically.
+Open the app with `hud-app`. The first start also adds it to your Applications folder, unless a `hud.app` is already there. After uninstalling, remove that link with `rm /Applications/hud.app`. Update with `brew upgrade hud hud-app`; every release updates both formulae automatically.
 
 Or download `hud-<version>-aarch64-apple-darwin.tar.gz` (Apple Silicon only) from the [latest release](https://github.com/nimble-123/macos-hud/releases/latest), unpack it and put `hud` on your `PATH`. The app is in `hud-app-<version>-aarch64-apple-darwin.tar.gz`. Neither is notarized; if macOS blocks a browser download, run `xattr -d com.apple.quarantine hud` (for the app `xattr -dr com.apple.quarantine hud.app`). To check that an archive was built by this repository's release workflow:
 

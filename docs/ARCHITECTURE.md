@@ -488,7 +488,7 @@ Ist `[ai.telemetry]` aktiv (Standard), öffnet das Binary beim Start den `OtlpRe
 | Artefakt | Ort |
 |---|---|
 | Binary | Homebrew-Formel `nimble-123/tap/hud` (Apple-Silicon-Binary aus dem GitHub-Release), alternativ Archiv aus dem Release oder `cargo install --path crates/hud` |
-| macOS-App | Homebrew-Formel `nimble-123/tap/hud-app` (`hud.app` aus dem GitHub-Release; der Befehl `hud-app` öffnet sie), alternativ aus dem Quelltext mit `scripts/bundle-app.sh` nach `target/hud.app`. Ad hoc signiert, nicht notarisiert; deshalb eine Formel und kein Cask, denn Apps aus Casks stellt Homebrew unter Quarantäne und macOS blockiert sie dann |
+| macOS-App | Homebrew-Formel `nimble-123/tap/hud-app` (`hud.app` aus dem GitHub-Release; der Befehl `hud-app` öffnet sie und legt den Link `/Applications/hud.app` an, falls dort noch nichts liegt; die Formel selbst darf wegen der Homebrew-Sandbox nicht nach `/Applications` schreiben), alternativ aus dem Quelltext mit `scripts/bundle-app.sh` nach `target/hud.app`. Ad hoc signiert, nicht notarisiert; deshalb eine Formel und kein Cask, denn Apps aus Casks stellt Homebrew unter Quarantäne und macOS blockiert sie dann |
 | Config | `~/.config/hud/config.toml` (respektiert `XDG_CONFIG_HOME`) |
 | Datenbank | `~/Library/Application Support/hud/hud.db` (WAL-Modus) |
 | Logs | `~/Library/Logs/hud/hud.log.YYYY-MM-DD` (TUI) und `hud-app.log.YYYY-MM-DD` (App), je 7 Tage aufbewahrt |
@@ -501,7 +501,7 @@ Pfade werden aus `$HOME`, `XDG_CONFIG_HOME` (nur wenn absolut), `CLAUDE_CONFIG_D
 
 ![Release-Pipeline: release-please, Build für Apple Silicon, Veröffentlichung und Homebrew-Tap](diagrams/release.svg)
 
-Release: release-please erzeugt Tag und Release; der Workflow `release-build.yml` baut auf macOS für `aarch64-apple-darwin` (nur Apple Silicon), prüft `hud --version`, baut `hud.app`, installiert sie zur Probe über die Formel, öffnet und beendet sie, hängt beide Archive mit SHA-256 an das Release, erzeugt eine Build-Provenance-Attestierung (`gh attestation verify …`) und aktualisiert die Formeln `hud` und `hud-app` im Tap `nimble-123/homebrew-tap` (mit `depends_on arch: :arm64`). Beide Formeln erzeugt `scripts/homebrew-formula.sh`. Weder Binary noch App sind notarisiert.
+Release: release-please erzeugt Tag und Release; der Workflow `release-build.yml` baut auf macOS für `aarch64-apple-darwin` (nur Apple Silicon), prüft `hud --version`, baut `hud.app`, installiert sie zur Probe über die Formel, öffnet sie, prüft den Link im Programme-Ordner und beendet sie, hängt beide Archive mit SHA-256 an das Release, erzeugt eine Build-Provenance-Attestierung (`gh attestation verify …`) und aktualisiert die Formeln `hud` und `hud-app` im Tap `nimble-123/homebrew-tap` (mit `depends_on arch: :arm64`). Beide Formeln erzeugt `scripts/homebrew-formula.sh`. Weder Binary noch App sind notarisiert.
 
 ---
 
