@@ -252,6 +252,14 @@ impl HudWindow {
     }
 
     #[cfg(test)]
+    pub(crate) fn model_mut(&mut self) -> Option<&mut Model> {
+        match &mut self.screen {
+            Screen::Main(model) => Some(model),
+            Screen::Setup(_) | Screen::Starting | Screen::Failed(_) => None,
+        }
+    }
+
+    #[cfg(test)]
     pub(crate) fn failure(&self) -> Option<&str> {
         match &self.screen {
             Screen::Failed(reason) => Some(reason),

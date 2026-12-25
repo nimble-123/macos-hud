@@ -419,6 +419,7 @@ Titel und große Zahlen stehen in Chakra Petch, Text in IBM Plex Sans, Pfade, Ve
 
 - Pro Ansicht und Dialog gibt es höchstens eine gefüllte Hauptaktion in `focus`.
 - Die gewählte Zeile trägt `tint`.
+- In den Kalendern der Übersicht nennt ein Tooltip zum Tag unter der Maus Wochentag, Datum und Antworten bzw. Commits; der Tag ist in `ink` umrandet. Der Tooltip erscheint ohne Verzögerung auf `raised` mit Rand in `rule`.
 - Laufende Homebrew-Downloads zeigen einen Balken mit Prozent, in den Details zusätzlich geladene und gesamte Megabyte; danach „installiert“ mit Spinner.
 - Dialoge liegen über einem abgedunkelten Fenster und zeigen vor jeder Installation den Befehl, der ausgeführt wird.
 - Symbole sind eingebettete SVGs in der Form der Statussymbole aus 3.2; der Symbolsatz aus 3.4 gilt nur für die TUI.

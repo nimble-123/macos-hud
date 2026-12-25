@@ -129,6 +129,16 @@ calendar-ai = AI activity
 calendar-git = Git activity
 calendar-responses = responses
 calendar-commits = commits
+calendar-day-responses = { $count ->
+    [0] no responses
+    [one] 1 response
+   *[other] { $count } responses
+}
+calendar-day-commits = { $count ->
+    [0] no commits
+    [one] 1 commit
+   *[other] { $count } commits
+}
 calendar-weeks = last { $count } weeks
 calendar-active-days = { $count ->
     [one] 1 active day
@@ -139,8 +149,12 @@ calendar-streak = { $count ->
    *[other] longest streak { $count } days
 }
 day-mon = Mon
+day-tue = Tue
 day-wed = Wed
+day-thu = Thu
 day-fri = Fri
+day-sat = Sat
+day-sun = Sun
 month-1 = Jan
 month-2 = Feb
 month-3 = Mar

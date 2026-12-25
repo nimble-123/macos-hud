@@ -129,6 +129,16 @@ calendar-ai = KI-Aktivität
 calendar-git = Git-Aktivität
 calendar-responses = Antworten
 calendar-commits = Commits
+calendar-day-responses = { $count ->
+    [0] keine Antworten
+    [one] 1 Antwort
+   *[other] { $count } Antworten
+}
+calendar-day-commits = { $count ->
+    [0] keine Commits
+    [one] 1 Commit
+   *[other] { $count } Commits
+}
 calendar-weeks = letzte { $count } Wochen
 calendar-active-days = { $count ->
     [one] 1 aktiver Tag
@@ -139,8 +149,12 @@ calendar-streak = { $count ->
    *[other] längste Serie { $count } Tage
 }
 day-mon = Mo
+day-tue = Di
 day-wed = Mi
+day-thu = Do
 day-fri = Fr
+day-sat = Sa
+day-sun = So
 month-1 = Jan
 month-2 = Feb
 month-3 = Mär

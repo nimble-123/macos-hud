@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Div, FontWeight, Hsla, Role, SharedString, Stateful, Svg, TimedTransformation,
-    Toggled, Transformation, div, px, relative, svg,
+    AnyElement, Context, Div, FontWeight, Hsla, Role, SharedString, Stateful, Svg,
+    TimedTransformation, Toggled, Transformation, Window, div, px, relative, svg,
 };
 
 use crate::i18n::{Language, Texts as _};
@@ -462,6 +462,43 @@ impl Fact {
             mono: true,
             ..Self::new(label, value)
         }
+    }
+}
+
+/// Small panel at the pointer: what is meant, and its value.
+pub(crate) struct Tooltip {
+    pub(crate) palette: Palette,
+    pub(crate) title: SharedString,
+    pub(crate) value: SharedString,
+}
+
+impl Render for Tooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let palette = self.palette;
+        // Drawn outside the window's root, so nothing is inherited; the
+        // margin keeps it clear of the pointer.
+        div().p(px(10.)).child(
+            div()
+                .debug_selector(|| format!("tooltip {}: {}", self.title, self.value))
+                .px(px(10.))
+                .py(px(6.))
+                .rounded(px(6.))
+                .bg(palette.raised)
+                .border_1()
+                .border_color(palette.rule)
+                .shadow_md()
+                .font_family(SANS)
+                .text_size(px(13.))
+                .line_height(relative(1.4))
+                .whitespace_nowrap()
+                .child(div().text_color(palette.soft).child(self.title.clone()))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.ink)
+                        .child(self.value.clone()),
+                ),
+        )
     }
 }
 
