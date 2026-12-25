@@ -1,15 +1,15 @@
 //! Overview: open messages, AI usage of today and both activity calendars.
 
+use std::time::Duration;
+
 use gpui::prelude::*;
-use gpui::{
-    AnyElement, App, Bounds, Div, FontWeight, Pixels, Role, Window, canvas, div, fill, point, px,
-    size,
-};
+use gpui::{AnyElement, Div, FontWeight, Role, SharedString, Stateful, div, px};
 use hud_domain::activity::ActivityCalendar;
+use jiff::civil::Weekday;
 
 use super::Ui;
-use super::widgets::{DISPLAY, Kind, icon_svg};
-use crate::calendar::Calendar;
+use super::widgets::{DISPLAY, Kind, Tooltip, icon_svg};
+use crate::calendar::{Calendar, Day};
 use crate::format;
 use crate::overview::{self, Notice};
 use crate::status::Status;
@@ -210,6 +210,57 @@ fn weeks_for(width: f32) -> usize {
     weeks.min(WEEKS)
 }
 
+/// A day of the calendar; its tooltip names the date and the count.
+fn day(ui: &Ui<'_>, activity: Activity, day: &Day) -> Stateful<Div> {
+    let palette = ui.palette;
+    let kit = ui.kit;
+    let Day { date, count, level } = *day;
+    let (name, unit) = match activity {
+        Activity::Ai => ("ai", "calendar-day-responses"),
+        Activity::Git => ("git", "calendar-day-commits"),
+    };
+    let id = format!("{name}-{date}");
+    let group = SharedString::from(id.clone());
+    // As large as the distance of two days, so there are no gaps in between.
+    div()
+        .id(id.clone())
+        .debug_selector(move || id)
+        .group(group.clone())
+        .absolute()
+        .size(px(PITCH))
+        .child(
+            div()
+                .size(px(CELL))
+                .bg(palette.heat(activity, level))
+                .group_hover(group, move |style| {
+                    style.border_1().border_color(palette.ink)
+                }),
+        )
+        .tooltip_show_delay(Duration::ZERO)
+        .tooltip(move |_, cx| {
+            let weekday = kit.t(weekday_name(date.weekday()));
+            let count = usize::try_from(count).unwrap_or(usize::MAX);
+            cx.new(|_| Tooltip {
+                palette,
+                title: format!("{weekday}, {}", format::date(date, kit.language)).into(),
+                value: kit.tc(unit, count).into(),
+            })
+            .into()
+        })
+}
+
+fn weekday_name(weekday: Weekday) -> &'static str {
+    match weekday {
+        Weekday::Monday => "day-mon",
+        Weekday::Tuesday => "day-tue",
+        Weekday::Wednesday => "day-wed",
+        Weekday::Thursday => "day-thu",
+        Weekday::Friday => "day-fri",
+        Weekday::Saturday => "day-sat",
+        Weekday::Sunday => "day-sun",
+    }
+}
+
 fn calendar(ui: &Ui<'_>, activity: Activity, source: &ActivityCalendar) -> Option<Div> {
     let calendar = Calendar::new(source, weeks_for(ui.width - 56.))?;
     let palette = ui.palette;
@@ -236,24 +287,12 @@ fn calendar(ui: &Ui<'_>, activity: Activity, source: &ActivityCalendar) -> Optio
         .collect::<Vec<_>>();
     let days = [(0., "day-mon"), (2., "day-wed"), (4., "day-fri")]
         .map(|(row, key)| label(0., 18. + row * PITCH, ui.t(key)));
-    let colors: Vec<_> = calendar
-        .levels
-        .iter()
-        .map(|level| palette.heat(activity, *level))
-        .collect();
-    let cells = canvas(
-        |_, _, _| {},
-        move |bounds: Bounds<Pixels>, (), window: &mut Window, _: &mut App| {
-            for (index, color) in colors.iter().enumerate() {
-                let day = |n: usize| f32::from(u16::try_from(n).unwrap_or(0)) * PITCH;
-                let origin =
-                    bounds.origin + point(px(LABELS + day(index / 7)), px(18. + day(index % 7)));
-                window.paint_quad(fill(Bounds::new(origin, size(px(CELL), px(CELL))), *color));
-            }
-        },
-    )
-    .absolute()
-    .size_full();
+    let cells = calendar.days.iter().enumerate().map(|(index, day)| {
+        let row = f32::from(u8::try_from(index % 7).unwrap_or(0));
+        self::day(ui, activity, day)
+            .left(px(LABELS + column(index / 7)))
+            .top(px(18. + row * PITCH))
+    });
     let fact = |text: String| div().child(text);
     Some(
         div()
@@ -275,7 +314,7 @@ fn calendar(ui: &Ui<'_>, activity: Activity, source: &ActivityCalendar) -> Optio
                             .flex_none()
                             .w(px(LABELS + column(calendar.weeks)))
                             .h(px(18. + 7. * PITCH))
-                            .child(cells)
+                            .children(cells)
                             .children(months)
                             .children(days),
                     )

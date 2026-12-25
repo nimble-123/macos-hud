@@ -3,12 +3,23 @@
 use hud_display::calendar::{Levels, longest_streak};
 use hud_domain::activity::ActivityCalendar;
 use jiff::ToSpan;
+use jiff::civil::Date;
+
+/// One cell of the calendar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Day {
+    pub(crate) date: Date,
+    /// Events on that day.
+    pub(crate) count: u64,
+    /// 0 to 4, compared with the other shown days.
+    pub(crate) level: u8,
+}
 
 /// What the calendar shows, for the newest `weeks` weeks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Calendar {
-    /// Level 0 to 4 per day, starting on a Monday.
-    pub(crate) levels: Vec<u8>,
+    /// Starting on a Monday.
+    pub(crate) days: Vec<Day>,
     /// Weeks shown.
     pub(crate) weeks: usize,
     /// Column and number (1 to 12) of each month that begins in the range.
@@ -37,7 +48,15 @@ impl Calendar {
             .checked_add((7 * i64::try_from(skip).unwrap_or(0)).days())
             .unwrap_or(source.first_day);
         Some(Self {
-            levels: days.iter().map(|&day| levels.of(day)).collect(),
+            days: first
+                .series(1.day())
+                .zip(days)
+                .map(|(date, &count)| Day {
+                    date,
+                    count,
+                    level: levels.of(count),
+                })
+                .collect(),
             weeks,
             months: months(first, weeks),
             total: days.iter().sum(),
@@ -48,7 +67,7 @@ impl Calendar {
 }
 
 /// The month whose first day lies in a week labels that week.
-fn months(first: jiff::civil::Date, weeks: usize) -> Vec<(usize, i8)> {
+fn months(first: Date, weeks: usize) -> Vec<(usize, i8)> {
     let mut labels: Vec<(usize, i8)> = Vec::new();
     for week in 0..weeks {
         let days = 7 * i64::try_from(week).unwrap_or(0);
@@ -93,7 +112,24 @@ mod tests {
         assert_eq!(calendar.map(|c| c.total), Some(18));
         assert_eq!(calendar.map(|c| c.active_days), Some(5));
         assert_eq!(calendar.map(|c| c.longest_streak), Some(3));
-        assert_eq!(calendar.map(|c| c.levels[2]), Some(0));
+    }
+
+    #[test]
+    fn calendar_days_carry_their_date_and_count() {
+        let mut days = vec![9; 7];
+        days.extend([1, 2, 0, 4]);
+        let calendar = Calendar::new(&source(days), 1).expect("BUG: has activity");
+        assert_eq!(calendar.days.len(), 4);
+        assert_eq!(
+            calendar.days[2],
+            Day {
+                date: jiff::civil::date(2026, 1, 14),
+                count: 0,
+                level: 0,
+            }
+        );
+        assert_eq!(calendar.days[3].count, 4);
+        assert_eq!(calendar.days[3].level, 3);
     }
 
     #[test]

@@ -442,6 +442,47 @@ async fn every_section_and_dialog_draws_in_both_languages_and_widths(cx: &mut Te
 }
 
 #[gpui::test]
+async fn hovering_a_day_shows_its_date_and_count(cx: &mut TestAppContext) {
+    let days = [
+        ("ai-2026-12-21", "tooltip Mo, 21.12.2026: 5 Antworten"),
+        ("ai-2026-12-22", "tooltip Di, 22.12.2026: keine Antworten"),
+        ("git-2026-12-23", "tooltip Mi, 23.12.2026: 1 Commit"),
+    ];
+    let (handle, mut cx) = window(FakeHost::default(), ready(), Language::De, cx).await;
+    cx.simulate_resize(size(px(1240.), px(1200.)));
+    handle
+        .update(&mut cx, |window, _, cx| {
+            let model = window.model_mut().expect("BUG: main window is open");
+            let calendar = |days| hud_domain::activity::ActivityCalendar {
+                first_day: jiff::civil::date(2026, 12, 21),
+                days,
+            };
+            model.git_activity = Some(calendar(vec![0, 0, 1]));
+            let usage = model.usage.as_mut().expect("BUG: usage is in the sample");
+            usage.calendar = calendar(vec![5, 0, 2]);
+            cx.notify();
+        })
+        .expect("BUG: window is open");
+    cx.run_until_parked();
+    for (index, (day, _)) in days.into_iter().enumerate() {
+        let cell = cx.debug_bounds(day).expect("BUG: day is drawn");
+        cx.simulate_mouse_move(cell.center(), None, gpui::Modifiers::default());
+        cx.run_until_parked();
+        for (other, (_, text)) in days.into_iter().enumerate() {
+            let shown = cx.debug_bounds(text).is_some();
+            assert_eq!(shown, other == index, "{text} while over {day}");
+        }
+    }
+    cx.simulate_mouse_move(
+        gpui::point(px(1.), px(1.)),
+        None,
+        gpui::Modifiers::default(),
+    );
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds(days[2].1), None);
+}
+
+#[gpui::test]
 async fn a_shortcut_opens_a_section_and_requests_reach_the_agents(cx: &mut TestAppContext) {
     let host = FakeHost::default();
     let requests = Arc::clone(&host.requests);
