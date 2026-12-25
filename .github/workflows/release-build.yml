@@ -141,6 +141,8 @@ jobs:
           brew install local/check/hud-app
           brew test local/check/hud-app
           hud-app
+          [ "$(readlink /Applications/hud.app)" = "$(brew --prefix)/opt/hud-app/hud.app" ]
+          test -f /Applications/hud.app/Contents/Info.plist
           sleep 15
           mkdir -p check
           screencapture -x check/window.png || true
@@ -149,6 +151,7 @@ jobs:
           osascript -e 'tell application id "io.github.nimble-123.hud" to quit'
           for _ in $(seq 20); do pgrep -x hud-app > /dev/null || break; sleep 1; done
           if pgrep -x hud-app; then echo "the app did not quit" >&2; exit 1; fi
+          rm /Applications/hud.app
           cat "$HOME"/Library/Logs/hud/hud-app.log.*
 
       - name: Keep the picture of the window
