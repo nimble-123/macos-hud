@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0](https://github.com/nimble-123/macos-hud/compare/v0.15.0...v0.16.0) (2026-12-25)
+
+
+### Neue Funktionen
+
+* **app:** add the app to the Applications folder on first start ([#213](https://github.com/nimble-123/macos-hud/issues/213)) ([aed7015](https://github.com/nimble-123/macos-hud/commit/aed7015c634c4e9e7f7563581386373526399466)), refs [#212](https://github.com/nimble-123/macos-hud/issues/212)
+* **app:** show date and count of a day in the activity calendars ([#215](https://github.com/nimble-123/macos-hud/issues/215)) ([1c353e7](https://github.com/nimble-123/macos-hud/commit/1c353e720707bd4cf896f8b51db7fd0c1c1d39ae))
+
 ## [0.15.0](https://github.com/nimble-123/macos-hud/compare/v0.14.0...v0.15.0) (2026-12-23)
 
 
