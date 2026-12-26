@@ -29,7 +29,7 @@ http-body-util = "0.1.5"
 hyper = { version = "1.12.0", features = ["server", "http1"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
 insta = "1.49.0"
-jiff = "0.2.38"
+jiff = "1.1.1"
 nix = { version = "0.31.3", default-features = false, features = ["fs", "signal", "term"] }
 proptest = "1.12.0"
 ratatui = "0.30.2"
